@@ -26,6 +26,7 @@ struct LogView: View {
     @State private var cachedRecapYear: Int?
     @State private var savedID: UUID?
     @State private var reflection: SurfSession?
+    @AccessibilityFocusState private var takeawayFocused: Bool
 
     var body: some View {
         NavigationStack {
@@ -41,6 +42,8 @@ struct LogView: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("Surf saved").font(.headline)
                                 Button("Anything to remember here next time?") { reflection = saved }
+                                    .accessibilityFocused($takeawayFocused)
+                                    .onAppear { takeawayFocused = true }
                                 Button("Done") { self.savedID = nil }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)

@@ -114,3 +114,15 @@ asc analytics view --request-id 2877a158-bf47-458f-9c6d-92ea7bdb4928
 ```
 
 The initial full report retrieval timed out. A bounded retry (`ASC_TIMEOUT=90s`, `--limit 1`) returned an AirPlay Discovery Sessions report definition without instances; usable acquisition/usage data is not established. Report availability, privacy thresholds and opt-in coverage can limit small samples. Use Apple reports for acquisition/usage context and the consented pilot for actual logging success and surf-opportunity denominators. No recurring task has been scheduled.
+
+## 3.8 phone checks
+
+Install Peak 3.8 (1) in TestFlight. For a populated-device upgrade, export a full backup in 3.7 first. Use a separate scratch installation for restore experiments.
+
+1. Save a session with just the break. Add a next-time note and reopen it from History. Start a second surf at the same break while offline and read the original dated note. Repeat at accessibility text size and with VoiceOver. Check where focus lands after Save.
+2. Select one board, rate the day highly and mark that you would bring a different board. Open the session and confirm both answers. Compare boards at the break, open the source surf and check that sparse history still helps you choose what to pack.
+3. Save an evening plan. Return after its window, change the proposed gear and actual time, then save. Reopen the entry and compare actuals with the original forecast and timestamp. With a real overlapping Health workout, confirm the match deliberately and verify just one session. Try Skipped on a separate plan and check that session totals stay the same.
+4. Compare an observed size, a modeled-only surf and an older entry with unclear provenance. Read the condition details, switch between imperial and metric units, and check Best Window and the board comparison. Only observed size belongs in the observed cohort.
+5. On a scratch install, restore a full backup containing the above logs twice in merge mode. Check the note, board feedback, forecast, attachments and counts.
+
+For the first 5–10 consenting surfers, observe a first log, a return to the same break and the next actual surf opportunity. Record elapsed time and help needed, the dated evidence they retrieved, and whether it changed a real choice. Count missed opportunities and skipped logs as well as successes. Record why each person chose to return or stopped. Advance the recall design if a majority independently retrieves a useful prior entry on a real return visit. Report participant counts and verbatim examples alongside the result. Field outcomes remain open until observed.

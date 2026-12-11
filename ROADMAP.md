@@ -1,12 +1,8 @@
 # Peak roadmap
 
-## Current priority, September 4, 2026
+## Current priority, December 10, 2026
 
-3.2 is public; 3.3 is waiting for review with manual release. Prioritize a tested reliability follow-up: reconcile release fixes into main, preserve session identity and relationships across migrations and restore, cover production iPad navigation, and verify Spotlight/recovery behavior. The submitted 3.3 binary is separate from subsequent source changes.
-
-Run the [5–10-surfer pilot and device acceptance protocol](docs/SURFER_VALIDATION.md) before committing to another large feature train. Favor observed repeat-log friction and useful board insights. Keep the Watch companion behind five real surf recordings and held-out analyzer checks. Apple analytics reporting is configured; it does not measure actual surf opportunities or log completion.
-
-The historical plan below records the original implementation sequence, not current release status. Version numbers 2.7–3.2 are historical; select any future release number from live ASC state. Source and test evidence in RELEASE_PLAYBOOK.md supersede the old counts and branch pointers below.
+Put Peak 3.8 in surfers’ hands and check whether they can retrieve their own note before a return visit. Start with the [phone checks and short field pilot](docs/SURFER_VALIDATION.md#38-phone-checks). Record real surf opportunities, whether each led to a log and whether a specific entry changed a decision about gear or timing. Keep the Watch companion on its validation branch until five real recordings are evaluated. Use the pilot findings to decide the next investment.
 
 ## Historical feature plan
 

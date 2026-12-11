@@ -4,6 +4,7 @@ import SwiftUI
 struct VoiceLogSheet: View {
     let spots: [Spot]
     let gear: [Gear]
+    var takeawayOnly = false
     let apply: (VoiceLogFields) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -18,7 +19,7 @@ struct VoiceLogSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("Say the saved spot and gear names, your time in water, a star rating and any notes. Review the result before adding it to your draft.")
+                    Text(takeawayOnly ? "Say what you want to remember at this break. You can edit the transcript before adding it to your note." : "Say the saved spot and gear names, your time in water, a star rating and any notes. Review the result before adding it to your draft.")
                     Text("Speech is processed on this device. The first use may download Apple's speech model. Audio is deleted when you finish or close this sheet.")
                         .font(.caption).foregroundStyle(.secondary)
                     if recorder.state == .recording {
@@ -26,7 +27,7 @@ struct VoiceLogSheet: View {
                     } else if recorder.state == .transcribing {
                         ProgressView("Transcribing on device…")
                     } else {
-                        Button("Record Session", systemImage: "mic") {
+                        Button(takeawayOnly ? "Record Note" : "Record Session", systemImage: "mic") {
                             startTask = Task { await recorder.start() }
                         }
                     }
@@ -42,15 +43,17 @@ struct VoiceLogSheet: View {
                             .frame(minHeight: 44)
                     }
                 }
-                Section("Recognized fields") {
-                    LabeledContent("Spot", value: fields.spot?.name ?? "Keep current spot")
-                    LabeledContent("Gear", value: fields.gear.isEmpty ? "Keep current setup" : fields.gear.map(\.name).joined(separator: ", "))
-                    LabeledContent("Time in water", value: fields.durationMinutes.map { "\($0) minutes" } ?? "Keep current duration")
-                    LabeledContent("Rating", value: fields.rating.map { "\($0) stars" } ?? "Keep current rating")
-                    Text("The full transcript will be appended to Notes. No conditions are inferred.").font(.caption)
+                if !takeawayOnly {
+                    Section("Recognized fields") {
+                        LabeledContent("Spot", value: fields.spot?.name ?? "Keep current spot")
+                        LabeledContent("Gear", value: fields.gear.isEmpty ? "Keep current setup" : fields.gear.map(\.name).joined(separator: ", "))
+                        LabeledContent("Time in water", value: fields.durationMinutes.map { "\($0) minutes" } ?? "Keep current duration")
+                        LabeledContent("Rating", value: fields.rating.map { "\($0) stars" } ?? "Keep current rating")
+                        Text("The full transcript will be appended to Notes. No conditions are inferred.").font(.caption)
+                    }
                 }
             }
-            .navigationTitle("Speak Your Surf")
+            .navigationTitle(takeawayOnly ? "Speak Your Note" : "Speak Your Surf")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {

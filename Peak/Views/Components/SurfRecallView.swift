@@ -11,6 +11,9 @@ struct SurfRecallView: View {
             if !session.boardNames.isEmpty {
                 Label(session.boardNames, systemImage: "surfboard")
             }
+            if let size = session.observedWaveHeight {
+                Text("Size you saw · \(size.label)").font(.subheadline)
+            }
             if let note = session.recallNote {
                 Text(note).lineLimit(3)
             }
@@ -70,6 +73,7 @@ struct SurfReflectionView: View {
     @State private var note: String
     @State private var repeatBoard: Bool?
     @State private var failed = false
+    @State private var showVoice = false
 
     init(session: SurfSession) {
         self.session = session
@@ -84,6 +88,9 @@ struct SurfReflectionView: View {
                     TextField("Your next-time note", text: $note, axis: .vertical)
                         .lineLimit(2...8)
                         .accessibilityIdentifier("reflection.note")
+                    if #available(iOS 26.0, *) {
+                        Button("Speak your note", systemImage: "mic") { showVoice = true }
+                    }
                 }
                 if session.gear.filter({ $0.kind == .board }).count == 1 {
                     Section(session.boardNames) {
@@ -99,6 +106,14 @@ struct SurfReflectionView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { save() } }
+            }
+            .sheet(isPresented: $showVoice) {
+                if #available(iOS 26.0, *) {
+                    VoiceLogSheet(spots: [], gear: [], takeawayOnly: true) { fields in
+                        note = [note.trimmedNonEmpty, fields.transcript.trimmedNonEmpty]
+                            .compactMap { $0 }.joined(separator: "\n")
+                    }
+                }
             }
             .alert("Could not save your note", isPresented: $failed) {
                 Button("OK", role: .cancel) {}
