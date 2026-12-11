@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A photographic log action, separate surf timer and shorter welcome put the first save within reach.
 - New and returning surfers start with the break. Dates, conditions and equipment stay editable.
 - Warm paper and deep-green dark surfaces, semantic serif headings, compact ratings and larger statistics make personal records easier to scan.
-- Quiver gives equipment the main space. Sorting and archived gear live in a native menu, with a visible action to clear an active archive filter.
+- Quiver gives equipment the main space. Sorting and archived gear live in a native menu, with a visible action to clear an active archive filter. Archive and Unarchive are reachable from the gear detail toolbar.
 - The design adds local artwork and appearance contrast coverage. See the [design decisions and phone walkthrough](docs/PEAK_3_9.md).
 
 ## [3.8] — December 10, 2026 · TestFlight candidate
