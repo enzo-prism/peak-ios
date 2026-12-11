@@ -7,7 +7,7 @@ Peak is a fast, private surf-session logbook. Track when you surfed, where you p
 Verified December 10, 2026:
 
 - **App Store:** 3.7 is public. App Store Connect reports `READY_FOR_SALE`.
-- **Phone beta:** 3.8 build 1 is the TestFlight candidate. See [release playbook](RELEASE_PLAYBOOK.md) for delivery state and [phone checks](docs/SURFER_VALIDATION.md#38-phone-checks) for the test route.
+- **Phone beta:** 3.9 build 1 is the surf journal redesign. See [design and phone checks](docs/PEAK_3_9.md), [release playbook](RELEASE_PLAYBOOK.md) for delivery state and [phone checks](docs/SURFER_VALIDATION.md#38-phone-checks) for the test route.
 - **Watch companion:** hardening and standalone validation are retained on `feature/peak-3.6-watch-validation`, outside main. The iPhone app does **not** contain a Watch target or embedded Watch app. Five real ocean sessions with reference observations remain a release gate, explicitly kept pending by the owner.
 - **Data:** local SwiftData schema V13 adds optional next-time notes, board feedback, observed-size provenance and saved forecast snapshots. Existing session UUIDs and media associations are preserved by export/restore.
 - **Real-user pilot:** [surfer protocol and device checklist](docs/SURFER_VALIDATION.md). Simulator tests do not establish populated-device upgrades, microphone/model quality or ocean accuracy.
@@ -169,7 +169,7 @@ Optional overrides:
 
 ## Testing
 
-The 3.8 suite discovers 678 unit cases on Xcode 27 and 677 on Xcode 26.6. Each UI suite discovers 85 cases, including device-specific and opt-in checks. The result gate rejects runtime warnings, failures and missing tests. For 3.7 evidence see [the previous acceptance record](docs/PEAK_3_7.md).
+The 3.9 suite discovers 678 unit cases on Xcode 27 and 677 on Xcode 26.6. Each UI suite discovers 86 cases, including device-specific and opt-in checks. The result gate rejects runtime warnings, failures and missing tests. For 3.7 evidence see [the previous acceptance record](docs/PEAK_3_7.md).
 
 > **Run exactly one `xcodebuild` at a time.** The simulator is a single shared
 > resource; concurrent runs produce false failures that look like real bugs. See

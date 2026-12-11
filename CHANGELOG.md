@@ -5,6 +5,14 @@ All notable changes to Peak (iOS) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.9] — Surf journal design
+
+- A photographic log action, separate surf timer and shorter welcome put the first save within reach.
+- New and returning surfers start with the break. Dates, conditions and equipment stay editable.
+- Warm paper and deep-green dark surfaces, semantic serif headings, compact ratings and larger statistics make personal records easier to scan.
+- Quiver gives equipment the main space. Sorting and archived gear live in a native menu, with a visible action to clear an active archive filter. Archive and Unarchive are reachable from the gear detail toolbar.
+- The design adds local artwork and appearance contrast coverage. See the [design decisions and phone walkthrough](docs/PEAK_3_9.md).
+
 ## [3.8] — December 10, 2026 · TestFlight candidate
 
 - Log a first surf by naming the break. Add an optional typed or spoken takeaway after saving. Find the original entry when choosing the same break again, in History search or in the break notebook.

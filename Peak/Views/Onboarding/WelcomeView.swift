@@ -29,27 +29,21 @@ struct WelcomeView: View {
         ZStack {
             Theme.background.ignoresSafeArea()
             ScrollView {
-                VStack(spacing: 24) {
+                VStack(alignment: .leading, spacing: 18) {
                     HStack {
                         Spacer()
                         Button("Skip", action: onFinish)
                             .frame(minWidth: 44, minHeight: 44)
                             .accessibilityIdentifier("welcome.skip")
                     }
-                    Image(systemName: "water.waves")
-                        .font(.system(size: 56))
-                        .padding(28)
-                        .glassCard(cornerRadius: Theme.Radius.section, tint: Theme.glassTint)
-                        .accessibilityHidden(true)
+                    JournalCover()
+                        .frame(height: 172)
+                        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.section, style: .continuous))
                     Text("Your surf logbook")
-                        .font(.largeTitle.bold())
+                        .font(.system(.largeTitle, design: .serif, weight: .semibold))
                         .accessibilityAddTraits(.isHeader)
-                    Text("Remember the surf. Know your quiver.")
-                        .font(.title3.weight(.semibold))
-                    Text("Start with your last surf. A spot is all you need; add your board, time in the water and a rating when you want.")
+                    Text("Start with the break. Add the board you rode or a note to find before your next session.")
                         .font(.body)
-                    Label("On your device. No account or tracking.", systemImage: "lock.shield")
-                        .font(.subheadline)
                         .foregroundStyle(Theme.textSecondary)
                     Button(action: onLogFirstSession) {
                         Label("Log my last surf", systemImage: "plus")
@@ -58,11 +52,11 @@ struct WelcomeView: View {
                     }
                     .glassButtonStyle(prominent: true)
                     .accessibilityIdentifier("welcome.cta")
-                    Text("Apple Health, photos and voice are optional. Peak asks when you use them.")
+                    Label("On your device. No account or tracking.", systemImage: "lock.shield")
                         .font(.caption)
                         .foregroundStyle(Theme.textSecondary)
                 }
-                .multilineTextAlignment(.center)
+                .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(24)
                 .readableContentWidth()

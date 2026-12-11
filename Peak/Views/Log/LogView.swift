@@ -11,7 +11,6 @@ struct LogView: View {
     @Query(SurfSession.sortedByDateDescending(prefetch: [\.spot]))
     private var allSessions: [SurfSession]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
     /// New-session presentation goes through the shared coordinator so the app
     /// has exactly one presenter (`ContentView`); a second local sheet here
@@ -40,11 +39,14 @@ struct LogView: View {
                         SurfPlanCard()
                         if let savedID, let saved = allSessions.first(where: { $0.sessionID == savedID }) {
                             VStack(alignment: .leading, spacing: 8) {
-                                Text("Surf saved").font(.headline)
+                                Label("Surf saved", systemImage: "checkmark.circle.fill")
+                                    .font(.headline).foregroundStyle(Theme.kelp)
                                 Button("Anything to remember here next time?") { reflection = saved }
+                                    .frame(minHeight: 44)
                                     .accessibilityFocused($takeawayFocused)
                                     .onAppear { takeawayFocused = true }
                                 Button("Done") { self.savedID = nil }
+                                    .frame(minHeight: 44)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding().glassCard(cornerRadius: Theme.Radius.card, tint: Theme.glassDimTint).padding(.horizontal)
@@ -54,21 +56,14 @@ struct LogView: View {
                         // Right under the hero: a surf the Watch already recorded
                         // is the fastest log Peak can offer, and it goes stale.
                         UnloggedWorkoutCard(sessions: allSessions)
-                            .padding(.horizontal)
 
                         if activeSession == nil { heroCard }
                         if savedID == nil { BreakNotebookCard(sessions: allSessions) }
-                        if sessions.isEmpty {
-                            EmptyStateView(
-                                title: "Start your log",
-                                message: "Add a session in seconds and build your surf history.",
-                                systemImage: "wave.3.right"
-                            )
-                        } else {
+                        if !sessions.isEmpty {
                             GlassContainer(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 12) {
                                     Text("Recent sessions")
-                                        .font(.headline.weight(.semibold))
+                                        .font(.system(.title2, design: .serif, weight: .semibold))
                                         .foregroundStyle(Theme.textPrimary)
                                         .accessibilityAddTraits(.isHeader)
                                         .accessibilityIdentifier("log.recent.title")
@@ -121,6 +116,7 @@ struct LogView: View {
                 .accessibilityIdentifier("log.scroll")
             }
             .navigationTitle("Log")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button {
@@ -171,46 +167,43 @@ struct LogView: View {
     }
 
     private var heroCard: some View {
-        GlassContainer(spacing: 12) {
-            VStack(alignment: .leading, spacing: 12) {
-                if sessions.isEmpty {
-                  HStack(spacing: 12) {
-                    logoBadge
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Peak")
-                            .font(.largeTitle.weight(.semibold))
-                            .foregroundStyle(Theme.textPrimary)
-                            .accessibilityIdentifier("log.hero.title")
-                        Text("Surf Log")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Theme.textSecondary)
+        VStack(alignment: .leading, spacing: 4) {
+            if activeSession != nil { sessionTimerControl }
+            Button {
+                quickLog.requestNewSession()
+            } label: {
+                HStack(alignment: .bottom, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(Date.now, format: .dateTime.weekday(.wide).month(.abbreviated).day())
+                            .font(.subheadline.weight(.semibold))
+                        Text("Log a finished surf")
+                            .font(.system(.title, design: .serif, weight: .semibold))
+                            .fixedSize(horizontal: false, vertical: true)
                     }
+                    Spacer(minLength: 0)
+                    Image(systemName: "plus")
+                        .font(.headline.bold())
+                        .frame(width: 40, height: 40)
+                        .background(.white, in: Circle())
+                        .foregroundStyle(Theme.ink)
                 }
-
-                Text("Log a session in seconds. Date, spot, gear, buddies, and quick notes.")
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.textSecondary)
-                    .accessibilityIdentifier("log.hero.subtitle")
+                .padding(20)
+                .frame(maxWidth: .infinity, minHeight: activeSession == nil ? 144 : 92, alignment: .bottomLeading)
+                .foregroundStyle(.white)
+                .background {
+                    JournalCover()
+                        .overlay(LinearGradient(colors: [.black.opacity(0.06), .black.opacity(0.81)],
+                                                startPoint: .top, endPoint: .bottom))
                 }
-
-                Button {
-                    quickLog.requestNewSession()
-                } label: {
-                    Label("Log a finished surf", systemImage: "plus")
-                        .font(.headline)
-                        .padding(.vertical, 6)
-                        .frame(maxWidth: .infinity)
-                }
-                .glassButtonStyle(prominent: true)
-                .accessibilityIdentifier("log.hero.cta")
-
-                sessionTimerControl
+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.section, style: .continuous))
+                .contentShape(Rectangle())
             }
-            .padding(sessions.isEmpty ? Theme.Spacing.xl : Theme.Spacing.l)
-            .glassCard(cornerRadius: Theme.Radius.section, tint: Theme.glassTint, isInteractive: true)
-            .padding(.horizontal)
-            .accessibilityIdentifier("log.hero.card")
+            .buttonStyle(PressFeedbackButtonStyle())
+            .accessibilityLabel("Log a finished surf")
+            .accessibilityIdentifier("log.hero.cta")
+            if activeSession == nil { sessionTimerControl }
         }
+        .padding(.horizontal)
     }
 
     /// Start/end control for a session logged as it happens. Starting parks the
@@ -249,12 +242,13 @@ struct LogView: View {
             Button {
                 startSession()
             } label: {
-                Label("Start a timer", systemImage: "play.fill")
+                Label("Start a timer", systemImage: "timer")
                     .font(.headline)
-                    .padding(.vertical, 6)
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
             }
-            .glassButtonStyle()
+            .buttonStyle(.plain)
+            .foregroundStyle(Theme.kelp)
             .accessibilityIdentifier("log.hero.start")
         }
     }
@@ -299,22 +293,7 @@ struct LogView: View {
     // The mark ships in two forms — a foam mark for dark tiles and an ink mark
     // (LogoMarkLight) for light tiles — so the badge stays legible and on-brand
     // in both color schemes instead of a fixed near-black tile on white paper.
-    private var logoBadge: some View {
-        Image(colorScheme == .dark ? "LogoMark" : "LogoMarkLight")
-            .resizable()
-            .scaledToFit()
-            .frame(width: 28, height: 28)
-            .padding(10)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(colorScheme == .dark ? Color(white: 0.04) : Color(white: 0.96))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .stroke(Theme.glassStroke, lineWidth: 1)
-                    )
-            )
-            .accessibilityHidden(true)
-    }
+
 }
 
 #Preview {

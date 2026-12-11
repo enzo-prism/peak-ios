@@ -311,7 +311,7 @@ struct SessionDetailView: View {
                 }
 
                 Text(session.spot?.name ?? "Unknown spot")
-                    .font(.largeTitle.weight(.semibold))
+                    .font(.system(.largeTitle, design: .serif, weight: .semibold))
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(2)
                     .minimumScaleFactor(0.7)

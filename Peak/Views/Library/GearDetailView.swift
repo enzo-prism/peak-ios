@@ -71,8 +71,6 @@ private struct GearDetailLoadedView: View {
                             title: "Recent Sessions",
                             sessions: cachedRelatedSessions
                         )
-
-                        actionSection(policy: cachedPolicy)
                     }
                     .padding()
                     .readableContentWidth()
@@ -97,6 +95,23 @@ private struct GearDetailLoadedView: View {
                     showEditor = true
                 }
                 .accessibilityIdentifier("library.detail.edit")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    if gear.isArchived || cachedPolicy.canArchive {
+                        Button(gear.isArchived ? "Unarchive Gear" : "Archive Gear", systemImage: "archivebox") {
+                            showArchiveConfirm = true
+                        }
+                    }
+                    if cachedPolicy.canDelete {
+                        Button("Delete Gear", systemImage: "trash", role: .destructive) {
+                            showDeleteConfirm = true
+                        }
+                    }
+                } label: {
+                    Label("Gear actions", systemImage: "ellipsis.circle")
+                }
+                .accessibilityIdentifier("gear.detail.actions")
             }
         }
         .sheet(isPresented: $showEditor) {
@@ -240,27 +255,6 @@ private struct GearDetailLoadedView: View {
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .glassCard(cornerRadius: Theme.Radius.card, tint: Theme.glassDimTint, isInteractive: false)
-                }
-            }
-        }
-    }
-
-    private func actionSection(policy: GearUsagePolicy) -> some View {
-        VStack(spacing: 12) {
-            if gear.isArchived || policy.canArchive {
-                Button {
-                    showArchiveConfirm = true
-                } label: {
-                    Label(gear.isArchived ? "Unarchive Gear" : "Archive Gear", systemImage: "archivebox")
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: 44)
-                }
-                .glassButtonStyle(prominent: false)
-            }
-
-            if policy.canDelete {
-                LibraryDestructiveButton(title: "Delete Gear") {
-                    showDeleteConfirm = true
                 }
             }
         }

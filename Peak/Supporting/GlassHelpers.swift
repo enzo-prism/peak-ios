@@ -27,46 +27,40 @@ struct GlassContainer<Content: View>: View {
 extension View {
     @ViewBuilder
     func glassCard(cornerRadius: CGFloat = Theme.Radius.card, tint: Color = Theme.glassTint, isInteractive: Bool = false) -> some View {
-        // Interactive glass is for controls (Apple: `.interactive()` reacts to
-        // touch). Scrolling rows use `false` — the press style lives on the
-        // NavigationLink, and the interactive material is the expensive path.
-        #if compiler(>=6.2)
-            if #available(iOS 26.0, *) {
-                let glass = isInteractive ? Glass.regular.tint(tint).interactive() : Glass.regular.tint(tint)
-                self.glassEffect(glass, in: .rect(cornerRadius: cornerRadius))
-            } else {
-                self.background(
-                    GlassFallbackSurface(
-                        shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous),
-                        tint: tint
-                    )
-                )
-            }
-        #else
-            self.background(
-                GlassFallbackSurface(
-                    shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous),
-                    tint: tint
-                )
-            )
-        #endif
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        if isInteractive {
+            controlSurface(shape: shape, tint: tint)
+        } else {
+            background(Theme.paper, in: shape)
+                .overlay {
+                    shape.strokeBorder(Theme.glassStroke, lineWidth: 0.75)
+                        .allowsHitTesting(false)
+                }
+        }
     }
 
     @ViewBuilder
     func glassCapsule(tint: Color = Theme.glassTint, isInteractive: Bool = true) -> some View {
+        if isInteractive {
+            controlSurface(shape: Capsule(), tint: tint)
+        } else {
+            // Map annotations and badges can sit over photography or map tiles.
+            // Keep the lighter tint, with an opaque base for predictable text contrast.
+            background(tint, in: Capsule())
+                .background(Theme.paper, in: Capsule())
+        }
+    }
+
+    @ViewBuilder
+    private func controlSurface<S: Shape>(shape: S, tint: Color) -> some View {
         #if compiler(>=6.2)
-            if #available(iOS 26.0, *) {
-                let glass = isInteractive ? Glass.regular.tint(tint).interactive() : Glass.regular.tint(tint)
-                self.glassEffect(glass, in: .capsule)
-            } else {
-                self.background(
-                    GlassFallbackSurface(shape: Capsule(), tint: tint)
-                )
-            }
+        if #available(iOS 26.0, *) {
+            glassEffect(.regular.tint(tint).interactive(), in: shape)
+        } else {
+            background(GlassFallbackSurface(shape: shape, tint: tint))
+        }
         #else
-            self.background(
-                GlassFallbackSurface(shape: Capsule(), tint: tint)
-            )
+        background(GlassFallbackSurface(shape: shape, tint: tint))
         #endif
     }
 

@@ -399,17 +399,13 @@ final class PeakUILayoutTests: XCTestCase {
         tapTab(named: "Quiver")
         tapElement(named: "6'2\" Fish")
 
-        // Prove the row opened its detail before looking for the action.
-        // Gear detail is a LazyVStack: the archive action follows the report,
-        // usage chart and recent sessions, so it may not exist in the AX tree
-        // until scrolling realizes that section on a smaller iPhone viewport.
         assertExists(app.buttons["library.detail.edit"])
-        let detailScroll = app.scrollViews.firstMatch
-        assertExists(detailScroll)
+        let actions = app.buttons["gear.detail.actions"]
+        assertExists(actions)
+        XCTAssertTrue(actions.isHittable, "Gear actions must be reachable without scrolling the board report")
+        actions.tap()
         let archiveButton = app.buttons["Archive Gear"]
-        scrollToVisible(archiveButton, in: detailScroll)
         assertExists(archiveButton)
-        XCTAssertTrue(archiveButton.isHittable, "Archive action must be reachable in gear detail")
         archiveButton.tap()
 
         assertPopupLayout(

@@ -50,6 +50,7 @@
 		F79CDFFA9E58DFDCBA8D07F5 /* HistoryFiltersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33EF7BF02A435F3569194E6B /* HistoryFiltersTests.swift */; };
 		FBC899658BA8F1CE9DB7D74E /* WidgetSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC27929BB7D0F0371E7D3A2A /* WidgetSupport.swift */; };
 		FFAAAC738BB4186B07B9B4BA /* ContrastTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D8F433E410B9B7E11DCE8B2 /* ContrastTests.swift */; };
+		AB00BB469FD44830A4B451E9 /* single-frame.mov in Resources */ = {isa = PBXBuildFile; fileRef = DBF92F07F41244C7AB46E450 /* single-frame.mov */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -137,6 +138,7 @@
 		F517783014AC447F5664EF80 /* ActiveSession.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ActiveSession.swift; path = ../Peak/ActiveSession.swift; sourceTree = "<group>"; };
 		FC886C42F2EA3E70A95563AD /* ActiveSessionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ActiveSessionTests.swift; sourceTree = "<group>"; };
 		FF05765D9DD128844D85CD5F /* SessionLiveActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SessionLiveActivity.swift; path = SessionLiveActivity.swift; sourceTree = "<group>"; };
+		DBF92F07F41244C7AB46E450 /* single-frame.mov */ = {isa = PBXFileReference; lastKnownFileType = video.quicktime; path = "Support/single-frame.mov"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -239,6 +241,7 @@
 				C2D3E4F5A60718293A4B5C6D /* SpotLimitTests.swift */,
 				D2E3F4A5B60718293A4B5C6 /* UsageMetricsTests.swift */,
 				A1BC124DE3B901E9AE51964B /* SurfConditionsServiceTests.swift */,
+				DBF92F07F41244C7AB46E450 /* single-frame.mov */,
 				6F29C53E1AD98A9FC900B62A /* SessionMediaStoreTests.swift */,
 				DB3AEA77933DF7473CCFC502 /* MockURLProtocol.swift */,
 				C4FCF17EAA8377C0E9036E02 /* TestCalendar.swift */,
@@ -430,6 +433,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AB00BB469FD44830A4B451E9 /* single-frame.mov in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -607,7 +611,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 3.8;
+				MARKETING_VERSION = 3.9;
 				PRODUCT_BUNDLE_IDENTIFIER = com.designprism.peak.PeakWidgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "Peak Widgets App Store 3.6 20261106";
@@ -638,7 +642,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 3.8;
+				MARKETING_VERSION = 3.9;
 				PRODUCT_BUNDLE_IDENTIFIER = com.designprism.peak.PeakWidgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -791,7 +795,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 3.8;
+				MARKETING_VERSION = 3.9;
 				PRODUCT_BUNDLE_IDENTIFIER = com.designprism.peak;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -826,7 +830,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 3.8;
+				MARKETING_VERSION = 3.9;
 				PRODUCT_BUNDLE_IDENTIFIER = com.designprism.peak;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "Peak App Store 3.6 20261106";

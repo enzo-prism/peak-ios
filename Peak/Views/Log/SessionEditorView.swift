@@ -448,10 +448,9 @@ struct SessionEditorView: View {
     /// log is a duration chip, a star, and Save. Only the spot is required;
     /// everything below the card stays in collapsed disclosures.
     private var primarySpotCard: some View {
-        EditorSection("Session") {
-            if sessions.isEmpty { spotField }
+        VStack(alignment: .leading, spacing: 16) {
+            spotField
             whenField
-            if !sessions.isEmpty { spotField }
 
             gearSummary
             if isNewSession, let last = sessions.first(where: {
@@ -479,6 +478,8 @@ struct SessionEditorView: View {
                 .accessibilityIdentifier("session.editor.useLastSession")
             }
         }
+        .padding(16)
+        .glassCard(cornerRadius: Theme.Radius.section)
     }
 
     private func fieldLabel(_ text: String) -> some View {
@@ -816,7 +817,7 @@ struct SessionEditorView: View {
         }
         .tint(Theme.textPrimary)
         .padding(16)
-        .glassCard(cornerRadius: 24, tint: Theme.glassDimTint, isInteractive: true)
+        .glassCard(cornerRadius: 24, tint: Theme.glassDimTint)
     }
 
     // MARK: - Disclosure section bodies
@@ -2052,27 +2053,6 @@ private struct SessionVideoTransferable: Transferable {
             try FileManager.default.copyItem(at: received.file, to: destination)
             return SessionVideoTransferable(url: destination)
         }
-    }
-}
-
-private struct EditorSection<Content: View>: View {
-    let title: String
-    let content: Content
-
-    init(_ title: String, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.content = content()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title.uppercased())
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Theme.textMuted)
-            content
-        }
-        .padding(16)
-        .glassCard(cornerRadius: 24, tint: Theme.glassDimTint, isInteractive: true)
     }
 }
 
