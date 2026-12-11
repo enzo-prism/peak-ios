@@ -67,7 +67,7 @@ nonisolated struct StartPlannedSurfIntent: LiveActivityIntent {
         guard let plan = PeakWidgetStore.read().planGlance, plan.isUsable(at: Date()) else {
             return .result(dialog: "Open Peak and check conditions to refresh your plan.")
         }
-        SessionActivityController.start(ActiveSessionState(spotKey: plan.spotKey, spotName: plan.spotName, gearKeys: plan.gearKeys))
+        SessionActivityController.start(ActiveSessionState(spotKey: plan.spotKey, spotName: plan.spotName, gearKeys: plan.gearKeys, plannedSetup: plan))
         return .result(dialog: "Surf timer started with your planned setup. End it when you are out of the water.")
     }
 }

@@ -39,6 +39,8 @@ nonisolated struct SavedSessionDraft: Codable, Sendable {
     let longestRideMeters: Double?
     let paddleDistanceMeters: Double?
     let waveStatsSource: String?
+    let surfPlan: SurfPlan?
+    let observedSizeConfirmed: Bool?
     let linkedWorkoutID: String?
     let notes: String
     let isAnchoredToNow: Bool
@@ -87,6 +89,8 @@ nonisolated struct SavedSessionDraft: Codable, Sendable {
         self.longestRideMeters = draft.longestRideMeters
         self.paddleDistanceMeters = draft.paddleDistanceMeters
         self.waveStatsSource = draft.waveStatsSource?.rawValue
+        self.surfPlan = draft.surfPlan
+        self.observedSizeConfirmed = draft.observedSizeConfirmed
         self.linkedWorkoutID = draft.linkedWorkoutID
         self.notes = draft.notes
         self.isAnchoredToNow = draft.isAnchoredToNow
@@ -154,6 +158,8 @@ nonisolated struct SavedSessionDraft: Codable, Sendable {
         draft.longestRideMeters = longestRideMeters
         draft.paddleDistanceMeters = paddleDistanceMeters
         draft.waveStatsSource = waveStatsSource.flatMap(WaveStatsSource.init(rawValue:))
+        draft.surfPlan = surfPlan
+        draft.observedSizeConfirmed = observedSizeConfirmed
         draft.linkedWorkoutID = linkedWorkoutID
         draft.notes = notes
         draft.isAnchoredToNow = isAnchoredToNow

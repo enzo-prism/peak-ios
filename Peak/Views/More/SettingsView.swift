@@ -502,6 +502,7 @@ struct SettingsView: View {
             }
             PeakNavigationCoordinator.shared.clearLibraryNavigation()
             SurfPlanStore.clear()
+            UserDefaults.standard.removeObject(forKey: SurfPlanStore.skippedKey)
             SessionActivityController.discard()
             ActiveSessionStore.clearPendingLog()
             lastSavedBackup = 0

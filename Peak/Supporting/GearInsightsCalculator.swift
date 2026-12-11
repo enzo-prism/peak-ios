@@ -201,24 +201,9 @@ enum GearInsightsCalculator {
         }
     }
 
-    /// Categorical size for a session: the logged band when there is one, else
-    /// derived from the measured height so auto-filled sessions still count.
+    /// Only the surfer's own body-height observation belongs in an observed-size cohort.
     static func waveBand(for session: SurfSession) -> WaveHeight? {
-        if let logged = session.waveHeight {
-            return logged
-        }
-        guard let meters = session.waveHeightMeters else { return nil }
-        return waveBand(forMeters: meters)
-    }
-
-    /// Surfer-scale thresholds: waist is roughly hip-to-chest on a standing
-    /// adult, overhead starts around 1.5 m of face.
-    static func waveBand(forMeters meters: Double) -> WaveHeight {
-        if meters < 0.6 { return .kneeHigh }
-        if meters < 1.0 { return .waistHigh }
-        if meters < 1.5 { return .shoulderHigh }
-        if meters < 2.4 { return .overhead }
-        return .wayOverhead
+        session.observedWaveHeight
     }
 
     /// "Waist high" → "waist-high", for use inside a sentence.

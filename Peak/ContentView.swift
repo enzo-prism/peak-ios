@@ -180,7 +180,7 @@ struct ContentView: View {
     private var prefillDraft: SessionDraft? {
         if let draft = quickLog.pendingDraft { return draft }
         guard let record = quickLog.pendingLog else { return nil }
-        return ActiveSessionCalculator.makeDraft(from: record, spots: spots, gear: gear)
+        return ActiveSessionCalculator.makeDraft(from: record, spots: spots, gear: gear, savedPlan: SurfPlanStore.load())
     }
 
     /// Cheap change signature covering inserts, deletes, and edits (via

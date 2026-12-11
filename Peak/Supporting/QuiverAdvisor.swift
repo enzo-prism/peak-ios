@@ -14,10 +14,11 @@ enum QuiverAdvisor {
 
     struct Report {
         let comparisons: [Comparison]
+        let comparableConditionsSelected: Bool
         let excludedSessionCount: Int
         var coverage: [Coverage] = []
         var suggestedBoard: Gear? {
-            guard let first = comparisons.first else { return nil }
+            guard comparableConditionsSelected, let first = comparisons.first else { return nil }
             // With one observed board there is no comparison to make.
             guard comparisons.count > 1 else { return nil }
             let second = comparisons[1]
@@ -87,6 +88,7 @@ enum QuiverAdvisor {
                      sessions: sessions.filter { $0.spot?.key == spot.key && $0.gear.contains { $0.key == board.key } }
                         .sorted { $0.date > $1.date })
         }.sorted { $0.gear.name.localizedStandardCompare($1.gear.name) == .orderedAscending }
-        return Report(comparisons: comparisons, excludedSessionCount: atSpot.count - comparable.count, coverage: coverage)
+        return Report(comparisons: comparisons, comparableConditionsSelected: height != nil && period != nil,
+                      excludedSessionCount: atSpot.count - comparable.count, coverage: coverage)
     }
 }

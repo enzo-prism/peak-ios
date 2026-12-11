@@ -5,11 +5,14 @@ All notable changes to Peak (iOS) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-Status at a glance (App Store Connect read back November 11, 2026):
+## [3.8] — December 10, 2026 · TestFlight candidate
 
-- **App Store (live):** `3.5`, `READY_FOR_DISTRIBUTION`.
-- **Current review:** `3.6 (2)` waiting for review; replacement candidate `3.7 (1)` is in acceptance.
-- **Watch:** standalone source on `feature/peak-3.6-watch-validation`, outside main and unembedded; physical ocean release gate explicitly pending.
+- Log a first surf by naming the break. Add an optional typed or spoken takeaway after saving. Find the original entry when choosing the same break again, in History search or in the break notebook.
+- Record whether you would bring a board again independently of session enjoyment. Sparse board comparisons show dated setups and observations. Suggested favorites require comparable conditions and qualifying samples.
+- Log a surf after its planned window, review a matching workout, or skip. The original forecast, fetched time and planned window stay attached to the saved surf separately from editable actuals.
+- Distinguish observed size, modeled wave height and older entries with uncertain source. Best Window explanations follow the surfer’s unit settings.
+- Prioritize active timers, plans and post-save actions on Log. Show an annual recap after multiple dates. Health and backup cards respond across their visible tap area.
+- Migrate the local store from V12 to V13 and round-trip the new session evidence through full backup and restore.
 
 ## [3.7] — Candidate, November 11, 2026
 

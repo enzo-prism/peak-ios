@@ -4,19 +4,20 @@ Peak is a fast, private surf-session logbook. Track when you surfed, where you p
 
 ## Current state
 
-Verified November 6, 2026:
+Verified December 10, 2026:
 
-- **App Store public:** `3.5` (`READY_FOR_DISTRIBUTION` in App Store Connect).
-- **Candidate:** `3.7` build `1`. See [implementation and acceptance](docs/PEAK_3_7.md). The owner authorized main, TestFlight and App Review on November 11; public release remains manual. Delivery state must be read back independently.
-- **Source of truth:** exact commit + ASC version/build, not a branch name. See [RELEASE_PLAYBOOK.md](RELEASE_PLAYBOOK.md).
+- **App Store:** 3.7 is public. App Store Connect reports `READY_FOR_SALE`.
+- **Phone beta:** 3.8 build 1 is the TestFlight candidate. See [release playbook](RELEASE_PLAYBOOK.md) for delivery state and [phone checks](docs/SURFER_VALIDATION.md#38-phone-checks) for the test route.
 - **Watch companion:** hardening and standalone validation are retained on `feature/peak-3.6-watch-validation`, outside main. The iPhone app does **not** contain a Watch target or embedded Watch app. Five real ocean sessions with reference observations remain a release gate, explicitly kept pending by the owner.
-- **Data:** local SwiftData schema V12 remains unchanged in 3.7. Existing session UUIDs and media associations are preserved by export/restore.
+- **Data:** local SwiftData schema V13 adds optional next-time notes, board feedback, observed-size provenance and saved forecast snapshots. Existing session UUIDs and media associations are preserved by export/restore.
 - **Real-user pilot:** [surfer protocol and device checklist](docs/SURFER_VALIDATION.md). Simulator tests do not establish populated-device upgrades, microphone/model quality or ocean accuracy.
 - App Group `group.com.designprism.peak` is registered. Release profiles must cover both app and widget and the optional Journaling Suggestions entitlement.
 
 ## Product scope
 - Offline-first, on-device storage only — no accounts, social features, or in-app analytics SDK
-- Quick session logging (date + spot required; location/pin optional)
+- Quick session logging with just a break and date. After saving, leave a private next-time note and optionally record whether you would ride the board again.
+- Reopen a dated takeaway from Log, History, a break or a board comparison. With only one relevant surf, you can still see the setup you used.
+- Return to an expired plan offline. Save the actual surf alongside its original forecast, review an overlapping workout when available, or mark the outing skipped.
 - Optional wind, wave height, and tide conditions
 - Optional auto-fill of surf conditions via Open-Meteo (only when triggered)
 - Quick-start session scaffolding in New Session (use last session setup, recent spots, and recent gear)
@@ -77,7 +78,7 @@ Verified November 6, 2026:
 
 ## Architecture overview
 - **UI**: SwiftUI tabs (`Log`, `History`, `Stats`, `Quiver`, `More`) with shared glass styling in `Peak/Supporting/Theme.swift`. iOS 18 adds a Search tab and a Library sidebar (Spots / Buddies) via `.sidebarAdaptable` on regular width.
-- **Data**: SwiftData models (`SurfSession`, `Spot`, `Gear`, `Buddy`, `SessionMedia`) with local-only storage, currently at schema **V12**.
+- **Data**: SwiftData models (`SurfSession`, `Spot`, `Gear`, `Buddy`, `SessionMedia`) with local-only storage, currently at schema **V13**.
 - **Navigation**: `PeakNavigationCoordinator` routes widget, Spotlight, and Siri opens (`peak://session`, `spot`, `gear`, `search`, `new-session`).
 - **Editing**: `SessionDraft` stages changes before saving to a `SurfSession`.
 - **Media**: Photos stored inline; videos stored in `Application Support/SessionMedia` and referenced by filename.
@@ -101,8 +102,8 @@ Verified November 6, 2026:
 - See `ARCHITECTURE.md` for a full overview of the app structure, data model, and key flows.
 
 ## Platform decisions
-- Platform: Minimum iOS: 17.0 (SwiftData), unchanged in 3.7
-- Data store: SwiftData (local only), schema V12
+- Platform: Minimum iOS: 17.0 (SwiftData), unchanged in 3.8
+- Data store: SwiftData (local only), schema V13
 - UI: SwiftUI
 - Targets: `Peak` (app), `PeakWidgets` (widget extension: widgets, Control Center control, Live Activity), `PeakTests`, `PeakUITests`
 - App Group: `group.com.designprism.peak`, shared by the app and widget extension
@@ -168,7 +169,7 @@ Optional overrides:
 
 ## Testing
 
-The 3.7 suite discovers **674 unit cases on Xcode 27** (673 on Xcode 26.6, which lacks the iOS 27 ResultsObserver probe) and **83 UI cases per device**. The preceding 3.6 baseline had 644 unit / 75 UI cases; 3.7 adds thirty unit and eight UI cases. Device-specific UI cases can be explicitly skipped; report actual pass/skip counts and result bundles. The result gate rejects runtime warnings as well as failures and incomplete suite counts. See [3.7 acceptance](docs/PEAK_3_7.md) for observed results and limitations.
+The 3.8 suite discovers 678 unit cases on Xcode 27 and 677 on Xcode 26.6. Each UI suite discovers 85 cases, including device-specific and opt-in checks. The result gate rejects runtime warnings, failures and missing tests. For 3.7 evidence see [the previous acceptance record](docs/PEAK_3_7.md).
 
 > **Run exactly one `xcodebuild` at a time.** The simulator is a single shared
 > resource; concurrent runs produce false failures that look like real bugs. See

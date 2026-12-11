@@ -296,12 +296,12 @@ final class YearInReviewCalculatorTests: XCTestCase {
             TestCalendar.makeDate(year: 2025, month: 3, day: 1)
         )
         XCTAssertEqual(review.longestWeekStreak, 3)
-        // Measured-only sessions still land in the distribution (1.8 m == overhead).
+        // Only wave sizes recorded by the surfer enter the body-height distribution.
         XCTAssertEqual(
             review.waveHeightDistribution.map(\.height),
-            [.waistHigh, .shoulderHigh, .overhead]
+            [.waistHigh, .shoulderHigh]
         )
-        XCTAssertEqual(review.waveHeightDistribution.map(\.count), [1, 1, 1])
+        XCTAssertEqual(review.waveHeightDistribution.map(\.count), [1, 1])
         XCTAssertFalse(review.isEmpty)
     }
 

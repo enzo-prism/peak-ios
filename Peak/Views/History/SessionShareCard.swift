@@ -171,8 +171,8 @@ struct SessionShareCard: View {
     // MARK: Derived content
 
     private var waveHeightText: String? {
-        let category = session.waveHeight?.label
-        let precise = session.waveHeightMeters.map { SurfConditionsFormatter.meters($0) }
+        let category = session.observedWaveHeight?.label
+        let precise = session.waveHeightMeters.map { "\(session.numericHeightLabel) · \(SurfConditionsFormatter.meters($0))" }
         switch (category, precise) {
         case let (cat?, m?): return "\(cat) · \(m)"
         case let (cat?, nil): return cat

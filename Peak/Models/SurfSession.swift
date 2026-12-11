@@ -5,6 +5,30 @@ import SwiftData
 final class SurfSession {
     /// Optional for additive migration; populated and saved by the V12 migration.
     var sessionID: UUID?
+    var nextTimeNote: String?
+    var wouldRideBoardAgain: Bool?
+    var observedSizeConfirmed: Bool?
+    /// Immutable forecast as saved before the outing, separate from recorded conditions.
+    var surfPlanSnapshot: Data?
+
+    var recordedPlan: SurfPlan? {
+        surfPlanSnapshot.flatMap { try? JSONDecoder().decode(SurfPlan.self, from: $0) }
+    }
+
+    var observedWaveHeight: WaveHeight? {
+        if observedSizeConfirmed == true { return waveHeight }
+        // Older auto-fill assigned a body-size band from the model.
+        guard conditionsFetchedAt == nil, conditionsSource == nil, waveHeightMeters == nil else { return nil }
+        return waveHeight
+    }
+    var numericHeightLabel: String {
+        conditionsSource?.localizedCaseInsensitiveContains("open-meteo") == true ? "Modeled wave height" : "Recorded wave height"
+    }
+    var boardNames: String {
+        gear.filter { $0.kind == .board }.map(\.name).sorted().joined(separator: ", ")
+    }
+    var recallNote: String? { nextTimeNote?.trimmedNonEmpty ?? notes.trimmedNonEmpty }
+
     var date: Date
     var spot: Spot?
     var notes: String

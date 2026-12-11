@@ -1,12 +1,10 @@
 # Peak iOS release playbook
 
-## Verified App Store state, November 11, 2026
+## December 10, 2026 release state
 
-- App `peak.surf`, bundle `com.designprism.peak`, ASC app `6757644027`, team `L49MKXGVM4`.
-- **3.5 is public** (`READY_FOR_DISTRIBUTION` in ASC). Earlier candidate/pending statements in historical receipts do not describe current store state.
-- **3.6 build 2** was waiting for review at the initial November 11 readback. **3.7 build 1** is the implementation candidate; preserve the old review until its tested replacement is ready, then replace it under the owner’s explicit authorization. Read back final lifecycle state and record it independently in `docs/releases/`.
-- **Watch remains pending** by the owner's explicit choice. Standalone validation source stays on `feature/peak-3.6-watch-validation`, outside main; the iPhone archive must have no embedded Watch app.
-- Git branches, simulator results and uploaded artifacts do not independently establish public availability. The owner explicitly authorized main, TestFlight and submission of the latest version to App Review on November 11. Public release remains manual.
+Peak uses ASC app `6757644027`, bundle `com.designprism.peak`, team `L49MKXGVM4`. App Store Connect reports public version 3.7 as `READY_FOR_SALE`. The owner requested 3.8 build 1 for internal TestFlight testing and matching main/prod source branches. The separate Watch build remains on its validation branch pending ocean trials.
+
+For the delivered binary, use the [3.8 build 1 release record](https://github.com/enzo-prism/peak-ios/releases/tag/v3.8-build1). Its attached JSON records the exact archive source, IPA checksum, App Store Connect build ID, internal group and test results. Create the tag and publish the receipt only after Apple confirms internal availability.
 
 ## Source and build identity
 

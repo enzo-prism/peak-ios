@@ -34,8 +34,8 @@ struct QuiverAdvisorView: View {
                 Picker("Spot", selection: $spotKey) {
                     ForEach(spots) { Text($0.name).tag($0.key) }
                 }
-                Picker("Wave size", selection: $height) {
-                    Text("Any logged size").tag(nil as WaveHeight?)
+                Picker("Observed size", selection: $height) {
+                    Text("Any size").tag(nil as WaveHeight?)
                     ForEach(WaveHeight.allCases) { Text($0.label).tag(Optional($0)) }
                 }
                 Picker("Swell period", selection: $period) {
@@ -83,6 +83,21 @@ struct QuiverAdvisorView: View {
                 Section {
                     Text("Not enough comparable data yet").font(.headline)
                     Text("Each board needs three rated, single-board surfs at this spot with the selected conditions. Your progress and recent evidence are below.")
+                    if let spot {
+                        ForEach(Array(sessions.filter { $0.spot?.key == spot.key }.prefix(3))) { session in
+                            NavigationLink {
+                                SessionDetailView(session: session)
+                            } label: {
+                                VStack(alignment: .leading) {
+                                    Text("Past setup at \(spot.name)").font(.headline)
+                                    SurfRecallView(session: session)
+                                }
+                            }
+                        }
+                        if height != nil || period != nil {
+                            Button("See all sizes and periods at this break") { height = nil; period = nil }
+                        }
+                    }
                     if spots.isEmpty { Text("Add a spot when logging your first surf.") }
                     if gear.filter({ $0.kind == .board && !$0.isArchived }).isEmpty {
                         NavigationLink("Add your first board") { GearEditorView(mode: .new) }

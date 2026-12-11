@@ -21,12 +21,14 @@ nonisolated struct ActiveSessionState: Codable, Equatable {
     var spotName: String?
     var startDate: Date
     var gearKeys: [String]?
+    var plannedSetup: PeakPlanGlance?
 
-    init(spotKey: String? = nil, spotName: String? = nil, startDate: Date = Date(), gearKeys: [String]? = nil) {
+    init(spotKey: String? = nil, spotName: String? = nil, startDate: Date = Date(), gearKeys: [String]? = nil, plannedSetup: PeakPlanGlance? = nil) {
         self.spotKey = spotKey
         self.spotName = spotName
         self.startDate = startDate
         self.gearKeys = gearKeys
+        self.plannedSetup = plannedSetup
     }
 }
 

@@ -1197,7 +1197,7 @@ final class WindowScorerSimilarityTests: XCTestCase {
 
         XCTAssertFalse(result.matchFactors.isEmpty)
         XCTAssertFalse(
-            result.matchFactors.contains { $0.contains("m swell") },
+            result.rankedFactors.contains { $0.feature == .swellHeight },
             "claimed the swell height matched when it went 3.1 m -> 1.0 m: \(result.matchFactors)"
         )
         XCTAssertTrue(
@@ -1206,17 +1206,15 @@ final class WindowScorerSimilarityTests: XCTestCase {
         )
     }
 
-    func testMatchFactorTextIsStableAndLocaleIndependent() {
+    func testMatchFactorUsesTheSurfersLocale() {
         let today = Self.sample(windDirection: 40, windSpeed: 5)
         let result = WindowScorer.evaluate(
             conditions: today,
             history: [RatedSession(date: Self.base, rating: 5, conditions: today)]
         )
-        // Decimal separator must always be ".", never "," under a European locale.
-        XCTAssertTrue(
-            result.matchFactors.allSatisfy { !$0.contains(",") },
-            "locale-dependent formatting leaked into \(result.matchFactors)"
-        )
+        let unitFactor = WindowMatchFactor(feature: .windSpeed, conditions: today)
+        XCTAssertTrue(unitFactor.formatted(locale: Locale(identifier: "en_US"))?.contains("mph") == true)
+        XCTAssertTrue(unitFactor.formatted(locale: Locale(identifier: "fr_FR"))?.contains("km/h") == true)
         XCTAssertEqual(result.matchFactors.count, Tuning().maxMatchFactors)
     }
 
@@ -1783,7 +1781,7 @@ final class WindowScorerRobustnessTests: XCTestCase {
 final class TodayWindowServiceTests: XCTestCase {
 
     private func makeContext() throws -> ModelContext {
-        let schema = Schema(versionedSchema: PeakSchemaV12.self)
+        let schema = Schema(versionedSchema: PeakSchemaV13.self)
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         return ModelContext(try ModelContainer(for: schema, configurations: [configuration]))
     }
@@ -2051,7 +2049,7 @@ final class ManualConditionEstimateTests: XCTestCase {
 final class TodayWindowServiceInputTests: XCTestCase {
 
     private func makeContext() throws -> ModelContext {
-        let schema = Schema(versionedSchema: PeakSchemaV12.self)
+        let schema = Schema(versionedSchema: PeakSchemaV13.self)
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         return ModelContext(try ModelContainer(for: schema, configurations: [configuration]))
     }
@@ -2472,7 +2470,7 @@ final class TodayWindowServiceInputTests: XCTestCase {
 final class SpotCoordinateResolverTests: XCTestCase {
 
     private func makeContext() throws -> ModelContext {
-        let schema = Schema(versionedSchema: PeakSchemaV12.self)
+        let schema = Schema(versionedSchema: PeakSchemaV13.self)
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         return ModelContext(try ModelContainer(for: schema, configurations: [configuration]))
     }
@@ -2598,7 +2596,7 @@ final class SpotCoordinateResolverTests: XCTestCase {
 final class ConditionsBackfillTests: XCTestCase {
 
     private func makeContext() throws -> ModelContext {
-        let schema = Schema(versionedSchema: PeakSchemaV12.self)
+        let schema = Schema(versionedSchema: PeakSchemaV13.self)
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         return ModelContext(try ModelContainer(for: schema, configurations: [configuration]))
     }

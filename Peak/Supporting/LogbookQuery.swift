@@ -82,7 +82,7 @@ enum LogbookQuery {
             ("windy", ["windy", "blown", "choppy"])
         ]
         for (concept, terms) in concepts where query.contains(concept) {
-            matches = matches.filter { session in terms.contains { session.notes.localizedCaseInsensitiveContains($0) } }
+            matches = matches.filter { session in terms.contains { session.notes.localizedCaseInsensitiveContains($0) || session.nextTimeNote?.localizedCaseInsensitiveContains($0) == true } }
         }
         matches.sort { $0.date > $1.date }
         switch operation {

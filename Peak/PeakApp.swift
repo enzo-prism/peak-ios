@@ -61,6 +61,13 @@ struct PeakApp: App {
             if ProcessInfo.processInfo.environment["UITESTS_EMPTY_LIBRARY"] != "1" {
                 PreviewData.seed(context: container.mainContext, baseDate: TestingDefaults.fixedSeedDate ?? Date())
             }
+            if ProcessInfo.processInfo.environment["UITESTS_EXPIRED_PLAN"] == "1" {
+                let now = Date()
+                let plan = SurfPlan(id: UUID(), spotKey: "trestles", spotName: "Trestles", gearKeys: [],
+                                    start: now.addingTimeInterval(-7200), end: now.addingTimeInterval(-3600),
+                                    fetchedAt: now.addingTimeInterval(-43200), summary: "Previous evening’s forecast")
+                try? SurfPlanStore.save(plan)
+            }
             if let size = ProcessInfo.processInfo.environment["UITESTS_LARGE_LIBRARY"].flatMap(Int.init), size > 0 {
                 // Profiling aid: see PreviewData.largeLibrary.
                 PreviewData.seedLargeLibrary(context: container.mainContext, count: size)

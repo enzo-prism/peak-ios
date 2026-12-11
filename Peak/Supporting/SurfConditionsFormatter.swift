@@ -2,7 +2,7 @@ import Foundation
 
 /// Formats Open-Meteo readings (always metric at the API boundary) in the
 /// user's locale units: mph/ft/°F for US users, km/h/m/°C for metric locales.
-enum SurfConditionsFormatter {
+nonisolated enum SurfConditionsFormatter {
     static func speed(_ kilometersPerHour: Double, locale: Locale = .autoupdatingCurrent) -> String {
         let unit = UnitSpeed(forLocale: locale, usage: .wind)
         let measurement = Measurement(value: kilometersPerHour, unit: UnitSpeed.kilometersPerHour)
