@@ -73,6 +73,17 @@ struct StatsView: View {
                             // Goal above the heatmap: the goal is the thing the
                             // surfer can act on this month, the heatmap is the
                             // record of what already happened.
+                            if let recent = sessions.first(where: { $0.nextTimeNote?.trimmedNonEmpty != nil }) {
+                                NavigationLink {
+                                    SessionDetailView(session: recent)
+                                } label: {
+                                    VStack(alignment: .leading) {
+                                        Text("Next time at \(recent.spot?.name ?? "your break")").font(.headline)
+                                        SurfRecallView(session: recent)
+                                    }
+                                    .padding().glassCard()
+                                }
+                            }
                             MonthlyGoalCard(progress: cachedGoal, monthName: currentMonthName)
 
                             if let cachedRecap {

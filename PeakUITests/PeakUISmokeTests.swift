@@ -33,6 +33,51 @@ final class PeakPolishAcceptanceTests: XCTestCase {
         return app
     }
 
+    func testFirstSurfTakeawayReturnsInHistoryAndAtSameBreak() {
+        let app = launch(empty: true)
+        app.buttons["Log a finished surf"].tap()
+        let spot = app.textFields["session.editor.spot"]
+        XCTAssertTrue(spot.waitForExistence(timeout: 8))
+        spot.tap()
+        spot.typeText("Pilot reef")
+        app.buttons["Save"].tap()
+        let offer = app.buttons["Anything to remember here next time?"]
+        XCTAssertTrue(offer.waitForExistence(timeout: 8))
+        offer.tap()
+        let note = app.descendants(matching: .any).matching(identifier: "reflection.note").firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 8))
+        note.tap()
+        note.typeText("Bring the fish earlier")
+        app.buttons["Save"].tap()
+        tapTab("History", in: app)
+        XCTAssertTrue(app.staticTexts["Bring the fish earlier"].firstMatch.waitForExistence(timeout: 8))
+        tapTab("Log", in: app)
+        app.buttons["Log a finished surf"].tap()
+        let recall = app.buttons.containing(NSPredicate(format: "label CONTAINS[c] %@", "Last time at Pilot reef")).firstMatch
+        XCTAssertTrue(recall.waitForExistence(timeout: 8))
+        recall.tap()
+        XCTAssertTrue(app.staticTexts["Bring the fish earlier"].firstMatch.waitForExistence(timeout: 8))
+    }
+
+    func testExpiredPlanLogsOnceWithoutRefreshingForecast() {
+        let app = XCUIApplication()
+        app.launchEnvironment["UITESTS"] = "1"
+        app.launchEnvironment["UITESTS_CLASSIC_NAVIGATION"] = "1"
+        app.launchEnvironment["UITESTS_EXPIRED_PLAN"] = "1"
+        app.launch()
+        let review = app.buttons["plan.log"]
+        XCTAssertTrue(review.waitForExistence(timeout: 8))
+        XCTAssertEqual(review.label, "Log surf")
+        review.tap()
+        let spot = app.textFields["session.editor.spot"]
+        XCTAssertTrue(spot.waitForExistence(timeout: 8))
+        XCTAssertEqual(spot.value as? String, "Trestles")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(spot.waitForNonExistence(timeout: 8))
+        XCTAssertTrue(review.waitForNonExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["Anything to remember here next time?"].waitForExistence(timeout: 8))
+    }
+
     func testFirstSurfNeedsNoHistoryGearOrPermission() {
         let app = launch(empty: true)
         app.buttons["Log a finished surf"].tap()

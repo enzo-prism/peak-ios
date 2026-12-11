@@ -44,6 +44,12 @@ struct SessionRowView: View {
             }
             .foregroundStyle(Theme.textSecondary)
 
+            if !session.boardNames.isEmpty {
+                Label(session.boardNames, systemImage: "surfboard").font(.subheadline)
+            }
+            if let note = session.recallNote {
+                Text(note).font(.subheadline).lineLimit(2)
+            }
             if showsMediaPreviews && !session.media.isEmpty {
                 mediaPreviewStrip
             }
@@ -67,10 +73,11 @@ struct SessionRowView: View {
     /// Short wave-height value for the card chip: prefers the precise measured value, falls back to
     /// the qualitative category, hidden when neither is set.
     private var waveHeightChipText: String? {
+        if let height = session.observedWaveHeight { return "Observed · \(height.label)" }
         if let meters = session.waveHeightMeters {
-            return SurfConditionsFormatter.meters(meters)
+            return "\(session.numericHeightLabel) · \(SurfConditionsFormatter.meters(meters))"
         }
-        return session.waveHeight?.label
+        return session.waveHeight.map { "\($0.label) · source unknown" }
     }
 
     @ViewBuilder
@@ -92,7 +99,7 @@ struct SessionRowView: View {
             .accessibilityLabel("Wave height \(wave)")
             .accessibilityIdentifier("history.row.waveHeight")
         }
-        if !session.gear.isEmpty {
+        if !session.gear.isEmpty && session.boardNames.isEmpty {
             chip(Label("\(session.gear.count)", systemImage: "surfboard"))
                 .accessibilityLabel("^[\(session.gear.count) gear item](inflect: true)")
         }
@@ -104,10 +111,7 @@ struct SessionRowView: View {
             chip(Label("\(session.media.count)", systemImage: "photo.on.rectangle"))
                 .accessibilityLabel("^[\(session.media.count) attachment](inflect: true)")
         }
-        if !session.notes.isEmpty {
-            chip(Label("Notes", systemImage: "note.text"))
-                .accessibilityLabel("Has notes")
-        }
+
     }
 
     private func chip<Content: View>(_ content: Content) -> some View {

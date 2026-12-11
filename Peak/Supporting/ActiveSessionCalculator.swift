@@ -29,6 +29,11 @@ enum ActiveSessionCalculator {
     /// the spot arrives preselected (and the draft stays save-ready).
     static func makeDraft(from record: EndedSessionRecord, spots: [Spot], gear: [Gear] = []) -> SessionDraft {
         var draft = SessionDraft()
+        if let plan = record.state.plannedSetup, let id = plan.id {
+            draft.surfPlan = SurfPlan(id: id, spotKey: plan.spotKey, spotName: plan.spotName,
+                                      gearKeys: plan.gearKeys, start: plan.start, end: plan.end,
+                                      fetchedAt: plan.fetchedAt, summary: plan.summary)
+        }
         draft.date = record.state.startDate
         draft.durationMinutes = durationMinutes(from: record.state.startDate, to: record.endedAt)
         if let keys = record.state.gearKeys {

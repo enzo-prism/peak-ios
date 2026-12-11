@@ -4,6 +4,34 @@ import XCTest
 @testable import Peak
 
 final class ExportImportTests: XCTestCase {
+    func testNextTimeEvidenceAndPlanSurviveFullBackupAndRepeatedMerge() async throws {
+        let source = ModelContext(try makeContainer())
+        let spot = Spot(name: "Pilot reef")
+        let board = Gear(name: "Fish", kind: .board)
+        let session = SurfSession(date: .now, spot: spot, gear: [board], waveHeight: .waistHigh,
+                                  waveHeightMeters: 1.6, conditionsSource: "Open-Meteo")
+        let plan = SurfPlan(id: UUID(), spotKey: spot.key, spotName: spot.name, gearKeys: [board.key],
+                            start: .now, end: Date().addingTimeInterval(3600), fetchedAt: .now, summary: "Stored forecast")
+        session.surfPlanSnapshot = try JSONEncoder().encode(plan)
+        session.nextTimeNote = "Bring the fish early"
+        session.wouldRideBoardAgain = false
+        session.observedSizeConfirmed = true
+        source.insert(session)
+        try source.save()
+        let url = try await BackupManager.makeBackupFile(sessions: [session], spots: [spot], gear: [board], buddies: [])
+        defer { try? FileManager.default.removeItem(at: url) }
+        let target = ModelContext(try makeContainer())
+        for _ in 0..<2 { try await BackupManager.restore(from: url, mode: .merge, context: target) }
+        let stored = try ModelContext(target.container).fetch(FetchDescriptor<SurfSession>())
+        XCTAssertEqual(stored.count, 1)
+        let actual = try XCTUnwrap(stored.first)
+        XCTAssertEqual(actual.observedWaveHeight, .waistHigh)
+        XCTAssertEqual(actual.waveHeightMeters, 1.6)
+        XCTAssertEqual(actual.recordedPlan, plan)
+        XCTAssertEqual(actual.wouldRideBoardAgain, false)
+        XCTAssertEqual(actual.recallNote, "Bring the fish early")
+    }
+
     func testDuplicateTimestampBackupPreservesUUIDsAndOwnPhotosAcrossRepeatedMerge() async throws {
         let source = ModelContext(try makeContainer())
         let date = Date(timeIntervalSince1970: 1_725_000_000)
@@ -72,7 +100,7 @@ final class ExportImportTests: XCTestCase {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("ImportTransaction-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
-        let schema = Schema(versionedSchema: PeakSchemaV12.self)
+        let schema = Schema(versionedSchema: PeakSchemaV13.self)
         return try ModelContainer(for: schema, migrationPlan: PeakMigrationPlan.self,
             configurations: [ModelConfiguration(schema: schema, url: root.appendingPathComponent("test.store"))])
     }
@@ -1221,7 +1249,7 @@ final class ExportImportTests: XCTestCase {
     func testOpaqueSwiftDataFailureRecoversOnlyAfterSQLiteProvesCorruption() throws {
         let root = try makeRecoveryFixture()
         defer { try? FileManager.default.removeItem(at: root) }
-        let schema = Schema(versionedSchema: PeakSchemaV12.self)
+        let schema = Schema(versionedSchema: PeakSchemaV13.self)
         let configuration = ModelConfiguration(schema: schema, url: root.appendingPathComponent("default.store"))
         let memory = try makeContainer()
         var opens = 0

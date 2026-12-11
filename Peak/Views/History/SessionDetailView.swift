@@ -23,6 +23,7 @@ struct SessionDetailView: View {
     @State private var showMediaSection = false
     @State private var showNotesSection = true
     @State private var healthStats: SessionHealthStats?
+    @State private var showReflection = false
     @State private var shareContent: SessionShareContent?
     @AppStorage(HealthKitService.healthSyncEnabledKey) private var healthSyncEnabled = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -36,6 +37,27 @@ struct SessionDetailView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         heroCard
 
+                        VStack(alignment: .leading, spacing: 8) {
+                            if let note = session.nextTimeNote { Text(note) }
+                            if let again = session.wouldRideBoardAgain {
+                                Text(again ? "Would ride this board again" : "Would try a different board")
+                            }
+                            Button("Next-time note", systemImage: "note.text") { showReflection = true }
+                        }
+                        .sheet(isPresented: $showReflection) { SurfReflectionView(session: session) }
+
+                        if let plan = session.recordedPlan {
+                            DisclosureGroup("Original surf plan") {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(plan.spotName).font(.headline)
+                                    Text(plan.start.formatted(date: .abbreviated, time: .shortened))
+                                    Text(plan.summary)
+                                    Text("Forecast checked \(plan.fetchedAt.formatted(date: .abbreviated, time: .shortened))")
+                                        .font(.caption)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
                         healthCard
 
                         if healthSyncEnabled, let id = session.linkedWorkoutID {
@@ -335,8 +357,8 @@ struct SessionDetailView: View {
     /// Category + measured -> "Shoulder high" / "3.9 ft"; category only -> just the label;
     /// measured only -> the measurement as primary; neither -> nil (block hidden).
     private var heroWaveHeight: (primary: String, secondary: String?)? {
-        let category = session.waveHeight?.label
-        let precise = session.waveHeightMeters.map { SurfConditionsFormatter.meters($0) }
+        let category = session.observedWaveHeight?.label ?? session.waveHeight.map { "\($0.label) · source unknown" }
+        let precise = session.waveHeightMeters.map { "\(session.numericHeightLabel): \(SurfConditionsFormatter.meters($0))" }
         switch (category, precise) {
         case let (cat?, m?): return (cat, m)
         case let (cat?, nil): return (cat, nil)
@@ -535,7 +557,7 @@ struct SessionDetailView: View {
         var rows: [(title: String, value: String)] = []
 
         if let waveHeightMeters = session.waveHeightMeters {
-            rows.append((title: "Wave height", value: SurfConditionsFormatter.meters(waveHeightMeters)))
+            rows.append((title: session.numericHeightLabel, value: SurfConditionsFormatter.meters(waveHeightMeters)))
         }
 
         if let swellWaveHeightMeters = session.swellWaveHeightMeters {

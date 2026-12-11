@@ -177,7 +177,7 @@ enum TodayWindowService {
             swellWaveDirectionDegrees: session.swellWaveDirectionDegrees,
             windWaveHeightMeters: session.windWaveHeightMeters,
             waveHeightMeters: session.waveHeightMeters
-                ?? session.waveHeight.map(ManualConditionEstimate.waveHeightMeters(for:)),
+                ?? session.observedWaveHeight.map(ManualConditionEstimate.waveHeightMeters(for:)),
             windSpeedKph: session.windSpeedKph
                 ?? session.windCondition.map(ManualConditionEstimate.windSpeedKph(for:)),
             windDirectionDegrees: session.windDirectionDegrees,
@@ -294,7 +294,7 @@ enum TodayWindowService {
         let predictedRating: Double
         let confidence: Double
         /// e.g. ["1.2 m swell", "12 s period", "wind from NE"].
-        let factors: [String]
+        let factors: [WindowMatchFactor]
         let matchDate: Date?
         let matchRating: Int?
         let matchSessionID: PersistentIdentifier?
@@ -307,7 +307,7 @@ enum TodayWindowService {
             self.end = window.end
             self.predictedRating = window.predictedRating
             self.confidence = window.confidence
-            self.factors = window.matchFactors
+            self.factors = window.rankedFactors
             self.matchDate = window.bestMatch?.date
             self.matchRating = window.bestMatch?.rating
             self.matchSessionID = window.bestMatch?.sessionID
@@ -336,7 +336,7 @@ enum TodayWindowService {
         /// "1.2 m @ 12 s, wind from NE, dropping tide" — whatever the scorer could
         /// honestly justify, joined. Never padded out with invented detail.
         var factorSummary: String {
-            factors.joined(separator: ", ")
+            factors.compactMap { $0.formatted() }.joined(separator: ", ")
         }
     }
 

@@ -43,7 +43,7 @@ struct StoreLoadResult {
 enum PeakDataStore {
     nonisolated static let recoveryMarkerName = "Peak Store Recovery.json"
     nonisolated static let recoveryRecordName = "Peak Preserved Library.json"
-    static let headSchema: any VersionedSchema.Type = PeakSchemaV12.self
+    static let headSchema: any VersionedSchema.Type = PeakSchemaV13.self
 
     static func load(isUITest: Bool) -> StoreLoadResult {
         let schema = Schema(versionedSchema: headSchema)
@@ -587,7 +587,7 @@ enum PeakDataStore {
     }
 }
 
-private enum PersistentStoreFailure {
+nonisolated private enum PersistentStoreFailure {
     static let sqliteDomain = "NSSQLiteErrorDomain"
     static let sqliteCorruptionCodes: Set<Int> = [11, 24, 26]
     // 134020 is also used for permission/database-level errors; it alone is

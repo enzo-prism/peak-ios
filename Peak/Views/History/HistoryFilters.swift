@@ -154,7 +154,7 @@ struct HistoryFilters: Equatable {
                 return true
             }
         }
-        if session.notes.searchFolded.contains(foldedQuery) {
+        if session.notes.searchFolded.contains(foldedQuery) || session.nextTimeNote?.searchFolded.contains(foldedQuery) == true {
             return true
         }
         if session.buddies.contains(where: { $0.name.searchFolded.contains(foldedQuery) }) {

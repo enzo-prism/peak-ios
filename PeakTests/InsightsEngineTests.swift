@@ -38,6 +38,7 @@ private enum InsightsFixture {
         rating: Int = 0,
         durationMinutes: Int? = nil,
         periodSeconds: Double? = nil,
+        observedSize: WaveHeight? = nil,
         waveHeightMeters: Double? = nil
     ) -> SurfSession {
         let made = TestFixture.session(
@@ -48,6 +49,8 @@ private enum InsightsFixture {
             durationMinutes: durationMinutes
         )
         made.swellWavePeriodSeconds = periodSeconds
+        made.waveHeight = observedSize
+        made.observedSizeConfirmed = observedSize != nil
         made.waveHeightMeters = waveHeightMeters
         return made
     }
@@ -65,7 +68,7 @@ private enum InsightsFixture {
         for day in 1...6 {
             sessions.append(session(
                 month: 7, day: day, spot: ocean, gear: [fish, suit], rating: 5,
-                durationMinutes: 90, periodSeconds: 8, waveHeightMeters: 0.8
+                durationMinutes: 90, periodSeconds: 8, observedSize: .waistHigh, waveHeightMeters: 0.8
             ))
         }
         // Three elsewhere.
@@ -233,7 +236,7 @@ final class InsightsEngineFactsTests: XCTestCase {
         var sessions = (1...5).map {
             InsightsFixture.session(
                 month: 8, day: $0, spot: ocean, gear: [fish], rating: 4,
-                durationMinutes: 60, waveHeightMeters: 0.8
+                durationMinutes: 60, observedSize: .waistHigh, waveHeightMeters: 0.8
             )
         }
         sessions.append(InsightsFixture.session(month: 2, day: 1, spot: ocean, rating: 2))

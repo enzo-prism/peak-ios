@@ -93,6 +93,7 @@ enum ConditionsBackfill {
     /// `windCondition` / `waveHeight` alone. Those are the surfer's own
     /// description of the day and outrank a model's.
     static func apply(_ snapshot: SurfConditionsSnapshot, to session: SurfSession) {
+        if session.observedWaveHeight != nil { session.observedSizeConfirmed = true }
         session.windSpeedKph = snapshot.windSpeedKph
         session.windDirectionDegrees = snapshot.windDirectionDegrees
         session.waveHeightMeters = snapshot.waveHeightMeters

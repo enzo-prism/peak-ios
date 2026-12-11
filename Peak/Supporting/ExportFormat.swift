@@ -51,6 +51,10 @@ nonisolated struct SessionExport: Codable, Sendable {
     let paddleDistanceMeters: Double?
     let waveStatsSource: String?
     let linkedWorkoutID: String?
+    var nextTimeNote: String? = nil
+    var wouldRideBoardAgain: Bool? = nil
+    var observedSizeConfirmed: Bool? = nil
+    var surfPlanSnapshot: Data? = nil
     let notes: String
     let buddyIds: [String]
     let gearIds: [String]
@@ -89,6 +93,10 @@ nonisolated struct SessionExport: Codable, Sendable {
         case paddleDistanceMeters = "paddle_distance_meters"
         case waveStatsSource = "wave_stats_source"
         case linkedWorkoutID = "linked_workout_id"
+        case nextTimeNote = "next_time_note"
+        case wouldRideBoardAgain = "would_ride_board_again"
+        case observedSizeConfirmed = "observed_size_confirmed"
+        case surfPlanSnapshot = "surf_plan_snapshot"
         case notes
         case buddyIds = "buddy_ids"
         case gearIds = "gear_ids"
@@ -300,6 +308,10 @@ enum PeakExportManager {
                 paddleDistanceMeters: session.paddleDistanceMeters,
                 waveStatsSource: session.waveStatsSource,
                 linkedWorkoutID: session.linkedWorkoutID,
+                nextTimeNote: session.nextTimeNote,
+                wouldRideBoardAgain: session.wouldRideBoardAgain,
+                observedSizeConfirmed: session.observedSizeConfirmed,
+                surfPlanSnapshot: session.surfPlanSnapshot,
                 notes: session.notes,
                 buddyIds: session.buddies.map(\.key),
                 gearIds: session.gear.map(\.key),
@@ -368,7 +380,7 @@ enum PeakExportManager {
 
     static func sessionsCSV(sessions: [SurfSession]) -> String {
         var rows = [
-            "id,date,spotName,rating,notes,buddyNames,gearSummary,windCondition,waveHeight,windSpeedKph,windDirectionDegrees,waveHeightMeters,swellWaveHeightMeters,swellWavePeriodSeconds,swellWaveDirectionDegrees,windWaveHeightMeters,windWavePeriodSeconds,windWaveDirectionDegrees,seaSurfaceTemperatureC,seaLevelHeightM,tideTrend,conditionsSource,conditionsFetchedAt,conditionsLatitude,conditionsLongitude,waveCount,topSpeedKph,longestRideSeconds,longestRideMeters,paddleDistanceMeters,waveStatsSource"
+            "id,date,spotName,rating,notes,buddyNames,gearSummary,windCondition,waveHeight,windSpeedKph,windDirectionDegrees,waveHeightMeters,swellWaveHeightMeters,swellWavePeriodSeconds,swellWaveDirectionDegrees,windWaveHeightMeters,windWavePeriodSeconds,windWaveDirectionDegrees,seaSurfaceTemperatureC,seaLevelHeightM,tideTrend,conditionsSource,conditionsFetchedAt,conditionsLatitude,conditionsLongitude,waveCount,topSpeedKph,longestRideSeconds,longestRideMeters,paddleDistanceMeters,waveStatsSource,nextTimeNote,wouldRideBoardAgain,observedSizeConfirmed,planSnapshotJSON"
         ]
         for session in sessions {
             let id = SessionIntentQueries.identifier(for: session)
@@ -434,7 +446,11 @@ enum PeakExportManager {
                 longestRideSeconds,
                 longestRideMeters,
                 paddleDistanceMeters,
-                waveStatsSource
+                waveStatsSource,
+                session.nextTimeNote ?? "",
+                session.wouldRideBoardAgain.map { String($0) } ?? "",
+                session.observedSizeConfirmed.map { String($0) } ?? "",
+                session.surfPlanSnapshot.flatMap { String(data: $0, encoding: .utf8) } ?? ""
             ].map(csvEscape).joined(separator: ",")
             rows.append(row)
         }
@@ -443,7 +459,7 @@ enum PeakExportManager {
 
     nonisolated static func sessionsCSV(export: PeakExport) -> String {
         var rows = [
-            "id,date,spotName,rating,notes,buddyNames,gearSummary,windCondition,waveHeight,windSpeedKph,windDirectionDegrees,waveHeightMeters,swellWaveHeightMeters,swellWavePeriodSeconds,swellWaveDirectionDegrees,windWaveHeightMeters,windWavePeriodSeconds,windWaveDirectionDegrees,seaSurfaceTemperatureC,seaLevelHeightM,tideTrend,conditionsSource,conditionsFetchedAt,conditionsLatitude,conditionsLongitude,waveCount,topSpeedKph,longestRideSeconds,longestRideMeters,paddleDistanceMeters,waveStatsSource"
+            "id,date,spotName,rating,notes,buddyNames,gearSummary,windCondition,waveHeight,windSpeedKph,windDirectionDegrees,waveHeightMeters,swellWaveHeightMeters,swellWavePeriodSeconds,swellWaveDirectionDegrees,windWaveHeightMeters,windWavePeriodSeconds,windWaveDirectionDegrees,seaSurfaceTemperatureC,seaLevelHeightM,tideTrend,conditionsSource,conditionsFetchedAt,conditionsLatitude,conditionsLongitude,waveCount,topSpeedKph,longestRideSeconds,longestRideMeters,paddleDistanceMeters,waveStatsSource,nextTimeNote,wouldRideBoardAgain,observedSizeConfirmed,planSnapshotJSON"
         ]
         let spotLookup = Dictionary(uniqueKeysWithValues: export.spots.map { ($0.id, $0.name) })
         let gearLookup = Dictionary(uniqueKeysWithValues: export.gear.map { ($0.id, $0) })
@@ -513,7 +529,11 @@ enum PeakExportManager {
                 longestRideSeconds,
                 longestRideMeters,
                 paddleDistanceMeters,
-                waveStatsSource
+                waveStatsSource,
+                session.nextTimeNote ?? "",
+                session.wouldRideBoardAgain.map { String($0) } ?? "",
+                session.observedSizeConfirmed.map { String($0) } ?? "",
+                session.surfPlanSnapshot.flatMap { String(data: $0, encoding: .utf8) } ?? ""
             ].map(csvEscape).joined(separator: ",")
             rows.append(row)
         }
@@ -736,6 +756,10 @@ enum PeakExportManager {
             session.paddleDistanceMeters = sessionExport.paddleDistanceMeters
             session.waveStatsSource = sessionExport.waveStatsSource
             session.linkedWorkoutID = sessionExport.linkedWorkoutID
+            session.nextTimeNote = sessionExport.nextTimeNote
+            session.wouldRideBoardAgain = sessionExport.wouldRideBoardAgain
+            session.observedSizeConfirmed = sessionExport.observedSizeConfirmed
+            session.surfPlanSnapshot = sessionExport.surfPlanSnapshot
             session.notes = sessionExport.notes
             session.createdAt = createdAt
             session.updatedAt = ExportDateFormatter.date(from: sessionExport.updatedAt) ?? createdAt

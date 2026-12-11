@@ -247,7 +247,6 @@ struct BestWindowTodayCard: View {
                                         summary: recommendation.factorSummary)
                     do {
                         try SurfPlanStore.save(plan)
-                        NotificationCenter.default.post(name: .peakSurfPlanDidChange, object: nil)
                     } catch { planError = true }
                 }
                 .glassButtonStyle()

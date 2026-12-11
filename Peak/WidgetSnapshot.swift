@@ -272,6 +272,7 @@ nonisolated enum PeakWidgetStore {
 }
 
 nonisolated struct PeakPlanGlance: Codable, Equatable {
+    var id: UUID? = nil
     let spotKey: String
     let spotName: String
     let gearKeys: [String]

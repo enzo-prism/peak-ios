@@ -141,15 +141,16 @@ final class GearInsightsCalculatorTests: XCTestCase {
         XCTAssertEqual(SwellPeriodBand.band(forSeconds: 20), .long)
     }
 
-    func testWaveBandFallsBackToMeasuredHeight() {
+    func testWaveBandRequiresObservedSize() {
         let fish = Gear(name: "Fish", kind: .board)
         let logged = session(day: 1, gear: [fish], rating: 4, waveHeight: .overhead, waveHeightMeters: 0.5)
         let measuredOnly = session(day: 2, gear: [fish], rating: 4, waveHeightMeters: 0.8)
         let neither = session(day: 3, gear: [fish], rating: 4)
 
-        // A logged band always wins over the measured number.
+        XCTAssertNil(GearInsightsCalculator.waveBand(for: logged), "Legacy mixed-source data must stay uncertain")
+        logged.observedSizeConfirmed = true
         XCTAssertEqual(GearInsightsCalculator.waveBand(for: logged), .overhead)
-        XCTAssertEqual(GearInsightsCalculator.waveBand(for: measuredOnly), .waistHigh)
+        XCTAssertNil(GearInsightsCalculator.waveBand(for: measuredOnly))
         XCTAssertNil(GearInsightsCalculator.waveBand(for: neither))
     }
 

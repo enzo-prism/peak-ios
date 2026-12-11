@@ -449,11 +449,18 @@ struct SessionEditorView: View {
     /// everything below the card stays in collapsed disclosures.
     private var primarySpotCard: some View {
         EditorSection("Session") {
+            if sessions.isEmpty { spotField }
             whenField
-
-            spotField
+            if !sessions.isEmpty { spotField }
 
             gearSummary
+            if isNewSession, let last = sessions.first(where: {
+                $0.spot?.key == draft.spotName.normalizedKey && ($0.recallNote != nil || !$0.boardNames.isEmpty)
+            }) {
+                DisclosureGroup("Last time at \(last.spot?.name ?? draft.spotName)") {
+                    SurfRecallView(session: last)
+                }
+            }
 
             VStack(alignment: .leading, spacing: 4) {
                 fieldLabel("RATING")
@@ -897,11 +904,13 @@ struct SessionEditorView: View {
             .glassInput()
 
             HStack {
-                Text("Wave height")
+                Text("Size you saw")
                     .font(.subheadline)
                     .foregroundStyle(Theme.textPrimary)
                 Spacer(minLength: 12)
-                Picker("Wave height", selection: $draft.waveHeight) {
+                Picker("Size you saw", selection: Binding(get: {
+                    draft.observedSizeConfirmed == true || (draft.waveHeightMeters == nil && draft.conditionsSource == nil && draft.conditionsFetchedAt == nil) ? draft.waveHeight : nil
+                }, set: { draft.waveHeight = $0; draft.observedSizeConfirmed = $0 != nil })) {
                     Text("Not set").tag(WaveHeight?.none)
                     ForEach(WaveHeight.allCases) { height in
                         Text(height.label).tag(WaveHeight?.some(height))
@@ -1203,7 +1212,8 @@ struct SessionEditorView: View {
     }
 
     private var waveHeightLabel: String {
-        draft.waveHeight?.label ?? "Not set"
+        if draft.observedSizeConfirmed == true || (draft.waveHeightMeters == nil && draft.conditionsSource == nil && draft.conditionsFetchedAt == nil) { return draft.waveHeight?.label ?? "Not set" }
+        return "Not set"
     }
 
     private func sortedGear(for kind: GearKind) -> [Gear] {
@@ -1260,6 +1270,28 @@ struct SessionEditorView: View {
         let editingSession: SurfSession?
         do {
             transaction = try SessionPersistence.stagingContext(from: modelContext)
+            if isNewSession, let workoutID = draft.linkedWorkoutID {
+                let existing = try transaction.fetch(FetchDescriptor<SurfSession>(predicate: #Predicate { $0.linkedWorkoutID == workoutID }))
+                if !existing.isEmpty {
+                    mediaAlertMessage = "This Watch surf is already in History. Your draft is still open. Review the saved surf before adding any changes."
+                    dismissAfterMediaAlert = false
+                    showMediaAlert = true
+                    return
+                }
+            }
+            if isNewSession, let plan = draft.surfPlan {
+                let id = plan.id
+                let linked = try transaction.fetch(FetchDescriptor<SurfSession>(
+                    predicate: #Predicate { $0.sessionID == id || $0.surfPlanSnapshot != nil }
+                ))
+                if linked.contains(where: { $0.sessionID == id || $0.recordedPlan?.id == id }) {
+                    SurfPlanStore.clear(ifMatching: id)
+                    mediaAlertMessage = "This plan already has a saved surf in History. Your draft is still open."
+                    dismissAfterMediaAlert = false
+                    showMediaAlert = true
+                    return
+                }
+            }
             transactionSpot = try SessionPersistence.spot(selection: draft.selectedSpot, name: draft.spotName, in: transaction)
             transactionGear = try draft.selectedGear.map { try SessionPersistence.resolve($0, in: transaction) }
             transactionBuddies = try draft.selectedBuddies.map { try SessionPersistence.resolve($0, in: transaction) }
@@ -1324,6 +1356,11 @@ struct SessionEditorView: View {
                 createdAt: Date(),
                 updatedAt: Date()
             )
+            session.observedSizeConfirmed = draft.observedSizeConfirmed
+            if let plan = draft.surfPlan {
+                session.sessionID = plan.id
+                session.surfPlanSnapshot = try? JSONEncoder().encode(plan)
+            }
             transaction.insert(session)
             mediaFailures = applyMedia(to: session, context: transaction, existingMedia: existingMedia,
                                        changes: &mediaChanges, retiredMedia: &retiredMedia)
@@ -1333,11 +1370,15 @@ struct SessionEditorView: View {
             previousLegacy = HealthKitService.shared.legacyWorkoutMatch(for: session)
             session.date = draft.date
             session.spot = transactionSpot
+            let oldBoards = Set(session.gear.filter { $0.kind == .board }.map(\.key))
+            let newBoards = Set(transactionGear.filter { $0.kind == .board }.map(\.key))
+            if oldBoards != newBoards { session.wouldRideBoardAgain = nil }
             session.gear = transactionGear
             session.buddies = transactionBuddies
             session.rating = draft.rating
             session.durationMinutes = durationMinutes
             session.windCondition = draft.windCondition
+            session.observedSizeConfirmed = draft.observedSizeConfirmed
             session.waveHeight = draft.waveHeight
             session.windSpeedKph = draft.windSpeedKph
             session.windDirectionDegrees = draft.windDirectionDegrees
@@ -1387,6 +1428,7 @@ struct SessionEditorView: View {
             showMediaAlert = true
             return
         }
+        if let plan = draft.surfPlan { SurfPlanStore.clear(ifMatching: plan.id) }
         HealthKitService.shared.saveOrUpdateWorkout(for: savedSession, previousLegacy: previousLegacy)
         didSave = true
         clearSavedDraft()
@@ -1406,7 +1448,7 @@ struct SessionEditorView: View {
         }()
         NotificationCenter.default.post(name: insertsOnly ? .peakSessionDidSave : .peakLibraryDidChange,
                                         object: modelContext.container,
-                                        userInfo: [:])
+                                        userInfo: savedSession.sessionID.map { ["savedSessionID": $0] } ?? [:])
     }
 
     /// The field doubles as a search box, but a name that is simply the selected

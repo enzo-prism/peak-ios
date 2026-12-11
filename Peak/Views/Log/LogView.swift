@@ -24,6 +24,8 @@ struct LogView: View {
     @State private var activeSession: ActiveSessionState?
     @State private var cachedMemory: OnThisDayMemory?
     @State private var cachedRecapYear: Int?
+    @State private var savedID: UUID?
+    @State private var reflection: SurfSession?
 
     var body: some View {
         NavigationStack {
@@ -33,14 +35,26 @@ struct LogView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         DraftRecoveryCard()
-                        heroCard
+                        if activeSession != nil { heroCard }
                         SurfPlanCard()
+                        if let savedID, let saved = allSessions.first(where: { $0.sessionID == savedID }) {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("Surf saved").font(.headline)
+                                Button("Anything to remember here next time?") { reflection = saved }
+                                Button("Done") { self.savedID = nil }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding().glassCard(cornerRadius: Theme.Radius.card, tint: Theme.glassDimTint).padding(.horizontal)
+                        }
+
 
                         // Right under the hero: a surf the Watch already recorded
                         // is the fastest log Peak can offer, and it goes stale.
                         UnloggedWorkoutCard(sessions: allSessions)
                             .padding(.horizontal)
 
+                        if activeSession == nil { heroCard }
+                        if savedID == nil { BreakNotebookCard(sessions: allSessions) }
                         if sessions.isEmpty {
                             EmptyStateView(
                                 title: "Start your log",
@@ -117,6 +131,10 @@ struct LogView: View {
         .sensoryFeedback(trigger: quickLog.showNewSession) { _, isPresented in
             isPresented ? .impact : nil
         }
+        .sheet(item: $reflection, onDismiss: { savedID = nil }) { SurfReflectionView(session: $0) }
+        .onReceive(NotificationCenter.default.publisher(for: .peakSessionDidSave)) { event in
+            if let id = event.userInfo?["savedSessionID"] as? UUID { savedID = id }
+        }
         .onAppear {
             showContent = true
             activeSession = ActiveSessionStore.loadActive()
@@ -139,7 +157,7 @@ struct LogView: View {
         let calendar = Calendar.current
         if calendar.component(.month, from: now) == 12 {
             let year = calendar.component(.year, from: now)
-            cachedRecapYear = YearInReviewCalculator.availableYears(sessions: allSessions).contains(year)
+            cachedRecapYear = Set(allSessions.filter { calendar.component(.year, from: $0.date) == year }.map { calendar.startOfDay(for: $0.date) }).count >= 2
                 ? year
                 : nil
         } else {

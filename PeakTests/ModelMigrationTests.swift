@@ -26,7 +26,7 @@ final class ModelMigrationTests: XCTestCase {
         }
         var firstIDs: Set<UUID> = []
         for pass in 0..<2 {
-            let schema = Schema(versionedSchema: PeakSchemaV12.self)
+            let schema = Schema(versionedSchema: PeakSchemaV13.self)
             let container = try ModelContainer(for: schema, migrationPlan: PeakMigrationPlan.self,
                 configurations: [ModelConfiguration(schema: schema, url: storeURL)])
             let sessions = try ModelContext(container).fetch(FetchDescriptor<SurfSession>())
@@ -38,6 +38,34 @@ final class ModelMigrationTests: XCTestCase {
         }
     }
 
+    func testV12LibraryMigratesToV13WithoutInventingObservations() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("library.store")
+        let id = UUID()
+        do {
+            let schema = Schema(versionedSchema: PeakSchemaV12.self)
+            let store = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
+            let context = ModelContext(store)
+            let old = PeakSchemaV12.SurfSession(date: .now, spot: nil, waveHeight: .overhead,
+                                                 waveHeightMeters: 1.6, notes: "Original note")
+            old.sessionID = id
+            context.insert(old)
+            try context.save()
+        }
+        let schema = Schema(versionedSchema: PeakSchemaV13.self)
+        let store = try ModelContainer(for: schema, migrationPlan: PeakMigrationPlan.self,
+                                       configurations: [ModelConfiguration(schema: schema, url: url)])
+        let session = try XCTUnwrap(ModelContext(store).fetch(FetchDescriptor<SurfSession>()).first)
+        XCTAssertEqual(session.sessionID, id)
+        XCTAssertEqual(session.recallNote, "Original note")
+        XCTAssertEqual(session.waveHeight, .overhead)
+        XCTAssertNil(session.observedWaveHeight)
+        XCTAssertNil(session.wouldRideBoardAgain)
+        XCTAssertNil(session.surfPlanSnapshot)
+    }
+
     func testContainerInitializesWithMigrationPlan() {
         let schema = Schema(versionedSchema: PeakSchemaV1.self)
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
@@ -45,7 +73,7 @@ final class ModelMigrationTests: XCTestCase {
     }
 
     func testContainerInitializesAtLatestSchema() {
-        let schema = Schema(versionedSchema: PeakSchemaV12.self)
+        let schema = Schema(versionedSchema: PeakSchemaV13.self)
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         XCTAssertNoThrow(try ModelContainer(for: schema, migrationPlan: PeakMigrationPlan.self, configurations: [configuration]))
     }
@@ -74,7 +102,7 @@ final class ModelMigrationTests: XCTestCase {
         }
 
         // 2. Reopen the SAME store at the latest schema; the V7 -> V8 stage must run and backfill.
-        let schema = Schema(versionedSchema: PeakSchemaV12.self)
+        let schema = Schema(versionedSchema: PeakSchemaV13.self)
         let configuration = ModelConfiguration(schema: schema, url: storeURL)
         let container = try ModelContainer(for: schema, migrationPlan: PeakMigrationPlan.self, configurations: [configuration])
         let context = ModelContext(container)
@@ -121,7 +149,7 @@ final class ModelMigrationTests: XCTestCase {
             try context.save()
         }
 
-        let schema = Schema(versionedSchema: PeakSchemaV12.self)
+        let schema = Schema(versionedSchema: PeakSchemaV13.self)
         let configuration = ModelConfiguration(schema: schema, url: storeURL)
         let container = try ModelContainer(for: schema, migrationPlan: PeakMigrationPlan.self, configurations: [configuration])
         let context = ModelContext(container)
@@ -187,7 +215,7 @@ final class ModelMigrationTests: XCTestCase {
             try context.save()
         }
 
-        let schema = Schema(versionedSchema: PeakSchemaV12.self)
+        let schema = Schema(versionedSchema: PeakSchemaV13.self)
         let configuration = ModelConfiguration(schema: schema, url: storeURL)
         let container = try ModelContainer(for: schema, migrationPlan: PeakMigrationPlan.self, configurations: [configuration])
         let context = ModelContext(container)
@@ -264,7 +292,7 @@ final class ModelMigrationTests: XCTestCase {
             try context.save()
         }
 
-        let schema = Schema(versionedSchema: PeakSchemaV12.self)
+        let schema = Schema(versionedSchema: PeakSchemaV13.self)
         let configuration = ModelConfiguration(schema: schema, url: storeURL)
         let container = try ModelContainer(for: schema, migrationPlan: PeakMigrationPlan.self, configurations: [configuration])
         let context = ModelContext(container)
@@ -342,7 +370,7 @@ final class ModelMigrationTests: XCTestCase {
             try context.save()
         }
 
-        let schema = Schema(versionedSchema: PeakSchemaV12.self)
+        let schema = Schema(versionedSchema: PeakSchemaV13.self)
         let configuration = ModelConfiguration(schema: schema, url: storeURL)
         let container = try ModelContainer(for: schema, migrationPlan: PeakMigrationPlan.self, configurations: [configuration])
         let context = ModelContext(container)
@@ -357,7 +385,7 @@ final class ModelMigrationTests: XCTestCase {
         XCTAssertEqual(sessions[1].buddies.map(\.name), ["Duplicate Nia"])
     }
 
-    /// Guards the "HEAD schema references the live models" convention. `PeakSchemaV12` is HEAD and its
+    /// Guards the "HEAD schema references the live models" convention. `PeakSchemaV13` is HEAD and its
     /// `models` are the live `@Model` classes, so editing a model field silently redefines the shipped
     /// HEAD schema — and a store already at that version then fails to open and is shunted to the recovery
     /// archive. This test pins HEAD's shape. When it fails: FREEZE the current HEAD as an inline
@@ -366,6 +394,28 @@ final class ModelMigrationTests: XCTestCase {
     /// (SwiftData rejects two identical-shape schemas in one plan — "duplicate version checksums" — so
     /// the freeze is only valid alongside a genuine shape change, which is exactly when this fires.)
     func testHeadSchemaShapeIsPinned() throws {
+        let schema = Schema(versionedSchema: PeakSchemaV13.self)
+        var actual: [String: [String]] = [:]
+        for entity in schema.entities {
+            actual[entity.name] = (entity.attributes.map(\.name) + entity.relationships.map(\.name)).sorted()
+        }
+
+        let expected: [String: [String]] = [
+            "Spot": ["createdAt", "key", "latitude", "locationName", "longitude", "name", "tideStationId"],
+            "Gear": ["brand", "createdAt", "isArchived", "key", "kind", "model", "name", "notes", "photoData", "sessions", "size", "volumeLiters"],
+            "Buddy": ["createdAt", "key", "name", "sessions"],
+            "SessionMedia": ["createdAt", "cropHeight", "cropOriginX", "cropOriginY", "cropWidth", "kind", "photoData", "sortIndex", "thumbnailData", "videoFileName"],
+            "SurfSession": ["buddies", "conditionsFetchedAt", "conditionsLatitude", "conditionsLongitude", "conditionsSource", "createdAt", "date", "durationMinutes", "gear", "linkedWorkoutID", "longestRideMeters", "longestRideSeconds", "media", "nextTimeNote", "notes", "observedSizeConfirmed", "paddleDistanceMeters", "rating", "seaLevelHeightM", "seaSurfaceTemperatureC", "sessionID", "spot", "surfPlanSnapshot", "swellWaveDirectionDegrees", "swellWaveHeightMeters", "swellWavePeriodSeconds", "tideTrend", "topSpeedKph", "updatedAt", "waveCount", "waveHeight", "waveHeightMeters", "waveStatsSource", "windCondition", "windDirectionDegrees", "windSpeedKph", "windWaveDirectionDegrees", "windWaveHeightMeters", "windWavePeriodSeconds", "wouldRideBoardAgain"],
+        ]
+
+        XCTAssertEqual(
+            actual,
+            expected,
+            "HEAD (PeakSchemaV13) model shape changed. Freeze it as a versioned snapshot + add a new HEAD/stage before changing model fields, then update `expected`."
+        )
+    }
+
+    func testFrozenV12SnapshotShapeIsPinned() throws {
         let schema = Schema(versionedSchema: PeakSchemaV12.self)
         var actual: [String: [String]] = [:]
         for entity in schema.entities {

@@ -9,6 +9,8 @@ struct SessionDraft {
     var recoveryID = UUID()
     var date: Date = Date()
     var spotName: String = ""
+    var observedSizeConfirmed: Bool?
+    var surfPlan: SurfPlan?
     var selectedSpot: Spot?
     var selectedGear: [Gear] = []
     var selectedBuddies: [Buddy] = []
@@ -64,6 +66,7 @@ struct SessionDraft {
         durationMinutes = session.durationMinutes ?? 0
         windCondition = session.windCondition
         waveHeight = session.waveHeight
+        observedSizeConfirmed = session.observedWaveHeight == nil ? session.observedSizeConfirmed : true
         windSpeedKph = session.windSpeedKph
         windDirectionDegrees = session.windDirectionDegrees
         waveHeightMeters = session.waveHeightMeters
@@ -216,7 +219,7 @@ struct SessionDraft {
 
     mutating func applySurfConditions(_ snapshot: SurfConditionsSnapshot) {
         windCondition = snapshot.windCondition
-        waveHeight = snapshot.waveHeightCategory
+        // A marine model cannot report the wave face the surfer saw.
         windSpeedKph = snapshot.windSpeedKph
         windDirectionDegrees = snapshot.windDirectionDegrees
         waveHeightMeters = snapshot.waveHeightMeters
@@ -256,6 +259,7 @@ struct SessionDraft {
         let waveFigures: [Double?]
         let waveStatsSource: WaveStatsSource?
         let linkedWorkoutID: String?
+        let observedSizeConfirmed: Bool?
         let notes: String
         let media: [UUID]
         let crops: [CGRect]
@@ -285,6 +289,7 @@ struct SessionDraft {
             waveFigures: [topSpeedKph, longestRideSeconds, longestRideMeters, paddleDistanceMeters],
             waveStatsSource: waveStatsSource,
             linkedWorkoutID: linkedWorkoutID,
+            observedSizeConfirmed: observedSizeConfirmed,
             notes: notes,
             media: mediaItems.map(\.id),
             crops: mediaItems.map(\.cropRect)

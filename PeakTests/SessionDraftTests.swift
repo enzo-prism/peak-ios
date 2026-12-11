@@ -712,9 +712,15 @@ final class PeakExperienceTests: XCTestCase {
         let first = (0..<3).map { _ in TestFixture.session(spot: spot, gear: [a], rating: 5) }
         let second = (0..<3).map { _ in TestFixture.session(spot: spot, gear: [b], rating: 2) }
         let report = QuiverAdvisor.compare(spot: spot, height: nil, period: nil, gear: [a,b], sessions: first+second)
-        XCTAssertEqual(report.suggestedBoard?.key, a.key)
+        XCTAssertNil(report.suggestedBoard, "A mixed-condition history cannot favor a board")
+        for session in first + second {
+            session.waveHeight = .waistHigh
+            session.swellWavePeriodSeconds = 11
+        }
+        XCTAssertEqual(QuiverAdvisor.compare(spot: spot, height: .waistHigh, period: .mid,
+                       gear: [a,b], sessions: first + second).suggestedBoard?.key, a.key)
         second.forEach { $0.rating = 5 }
-        XCTAssertNil(QuiverAdvisor.compare(spot: spot, height: nil, period: nil, gear: [a,b], sessions: first+second).suggestedBoard)
+        XCTAssertNil(QuiverAdvisor.compare(spot: spot, height: .waistHigh, period: .mid, gear: [a,b], sessions: first+second).suggestedBoard)
         b.isArchived = true
         XCTAssertEqual(QuiverAdvisor.compare(spot: spot, height: nil, period: nil, gear: [a,b], sessions: first+second).comparisons.count, 1)
     }
@@ -751,6 +757,29 @@ final class PeakExperienceTests: XCTestCase {
             XCTAssertTrue(LogbookQuery.answer(question, sessions: sessions).sessions.isEmpty, question)
         }
         XCTAssertEqual(LogbookQuery.answer("How many sessions at Mar with Fish?", sessions: sessions).sessions.count, 1)
+    }
+
+    func testOvernightPlanCanBeLoggedAfterWindowAndSkipDoesNotDiscardReplacement() throws {
+        let now = Date()
+        let spot = TestFixture.spot()
+        let start = now.addingTimeInterval(-7200)
+        let plan = SurfPlan(id: UUID(), spotKey: spot.key, spotName: spot.name, gearKeys: [],
+                            start: start, end: start.addingTimeInterval(3600),
+                            fetchedAt: now.addingTimeInterval(-43200), summary: "Yesterday's forecast")
+        let draft = try XCTUnwrap(SurfPlanStore.draft(for: plan, spots: [spot], gear: [], now: now))
+        XCTAssertEqual(draft.surfPlan, plan)
+        XCTAssertFalse(plan.isUsable(at: now))
+        XCTAssertFalse(draft.hasSurfConditions)
+        XCTAssertEqual(SavedSessionDraft(draft).surfPlan, plan)
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        try SurfPlanStore.save(plan, defaults: defaults)
+        SurfPlanStore.clear(ifMatching: UUID(), defaults: defaults)
+        XCTAssertEqual(SurfPlanStore.load(defaults: defaults), plan)
+        try SurfPlanStore.skip(plan, defaults: defaults)
+        XCTAssertNil(SurfPlanStore.load(defaults: defaults))
+        XCTAssertEqual(try JSONDecoder().decode(SurfPlan.self, from: XCTUnwrap(defaults.data(forKey: SurfPlanStore.skippedKey))), plan)
     }
 
     func testSurfPlanExpiresAndNeverCopiesForecastIntoLog() throws {

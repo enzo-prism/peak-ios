@@ -159,6 +159,15 @@ nonisolated enum ConditionFeature: Int, Sendable, Hashable, CaseIterable, Codabl
 
 /// A single scored forecast hour. Exposed publicly because the app can plot the
 /// per-hour curve, and because it makes window grouping independently testable.
+nonisolated struct WindowMatchFactor: Sendable, Hashable {
+    let feature: ConditionFeature
+    let conditions: ConditionsSample
+
+    func formatted(locale: Locale = .autoupdatingCurrent) -> String? {
+        Model.describe(feature, in: conditions, locale: locale)
+    }
+}
+
 nonisolated struct ScoredHour: Sendable, Hashable {
     var date: Date
     /// Expected star rating this user would give these conditions, 0...5.
@@ -170,7 +179,8 @@ nonisolated struct ScoredHour: Sendable, Hashable {
     /// Neighbour weight of `bestMatch` (kernel x overlap reliability), 0...1.
     var bestMatchWeight: Double
     /// Human-readable factors that made this hour resemble `bestMatch`.
-    var matchFactors: [String]
+    var rankedFactors: [WindowMatchFactor]
+    var matchFactors: [String] { rankedFactors.compactMap { $0.formatted() } }
 
     init(
         date: Date,
@@ -178,14 +188,14 @@ nonisolated struct ScoredHour: Sendable, Hashable {
         confidence: Double,
         bestMatch: RatedSession? = nil,
         bestMatchWeight: Double = 0,
-        matchFactors: [String] = []
+        rankedFactors: [WindowMatchFactor] = []
     ) {
         self.date = date
         self.predictedRating = predictedRating
         self.confidence = confidence
         self.bestMatch = bestMatch
         self.bestMatchWeight = bestMatchWeight
-        self.matchFactors = matchFactors
+        self.rankedFactors = rankedFactors
     }
 }
 
@@ -205,7 +215,8 @@ nonisolated struct ScoredWindow: Sendable, Hashable {
     /// The most similar past session found anywhere in the window.
     var bestMatch: RatedSession?
     /// e.g. ["1.4 m swell", "13 s period", "light wind (6 km/h)"].
-    var matchFactors: [String]
+    var rankedFactors: [WindowMatchFactor]
+    var matchFactors: [String] { rankedFactors.compactMap { $0.formatted() } }
     /// Internal ranking score = `predictedRating` + duration bonus. Exposed for
     /// debugging and for stable re-sorting by the caller.
     var rankScore: Double
@@ -217,7 +228,7 @@ nonisolated struct ScoredWindow: Sendable, Hashable {
         confidence: Double,
         hourCount: Int,
         bestMatch: RatedSession? = nil,
-        matchFactors: [String] = [],
+        rankedFactors: [WindowMatchFactor] = [],
         rankScore: Double = 0
     ) {
         self.start = start
@@ -226,7 +237,7 @@ nonisolated struct ScoredWindow: Sendable, Hashable {
         self.confidence = confidence
         self.hourCount = hourCount
         self.bestMatch = bestMatch
-        self.matchFactors = matchFactors
+        self.rankedFactors = rankedFactors
         self.rankScore = rankScore
     }
 }
@@ -788,7 +799,7 @@ nonisolated enum WindowScorer {
             confidence: meanConfidence,
             hourCount: count,
             bestMatch: representative?.bestMatch,
-            matchFactors: representative?.matchFactors ?? [],
+            rankedFactors: representative?.rankedFactors ?? [],
             rankScore: finite(meanRating + bonus, fallback: meanRating)
         )
     }
@@ -1030,7 +1041,7 @@ nonisolated private struct Model {
         // See `Tuning/exemplarMaxRatingShortfall`.
         let floor = predicted - max(0, tuning.exemplarMaxRatingShortfall)
         let best = neighbours.first { sessions[$0.index].rating >= floor } ?? neighbours.first
-        let factors: [String] = best.flatMap { neighbour in
+        let factors: [WindowMatchFactor] = best.flatMap { neighbour in
             compare(query, sessions[neighbour.index].vector, tuning: tuning, collectBreakdown: true)
                 .map { Model.matchFactors(for: conditions, comparisons: $0.comparisons, tuning: tuning) }
         } ?? []
@@ -1041,7 +1052,7 @@ nonisolated private struct Model {
             confidence: confidence,
             bestMatch: best.map { sessions[$0.index].original },
             bestMatchWeight: best?.weight ?? 0,
-            matchFactors: factors
+            rankedFactors: factors
         )
     }
 
@@ -1057,7 +1068,7 @@ nonisolated private struct Model {
         for conditions: ConditionsSample,
         comparisons: [FeatureComparison],
         tuning: Tuning
-    ) -> [String] {
+    ) -> [WindowMatchFactor] {
         let ranked = comparisons
             .filter { $0.distance <= tuning.matchFactorMaxDistance && $0.weight > 0 }
             .map { (comparison: $0, support: $0.weight * (1 - $0.distance)) }
@@ -1066,13 +1077,9 @@ nonisolated private struct Model {
                 return lhs.comparison.feature.rawValue < rhs.comparison.feature.rawValue
             }
 
-        var out: [String] = []
-        for entry in ranked {
-            guard out.count < max(0, tuning.maxMatchFactors) else { break }
-            guard let text = describe(entry.comparison.feature, in: conditions) else { continue }
-            if !out.contains(text) { out.append(text) }
+        return ranked.prefix(max(0, tuning.maxMatchFactors)).map {
+            WindowMatchFactor(feature: $0.comparison.feature, conditions: conditions)
         }
-        return out
     }
 
     /// Renders one feature of the *forecast* hour as a phrase.
@@ -1081,11 +1088,11 @@ nonisolated private struct Model {
     /// requires the coastline orientation of the break, which this algorithm
     /// explicitly does not model. Claiming it would be a guess dressed as a fact,
     /// so wind is described by strength and compass bearing instead.
-    private static func describe(_ feature: ConditionFeature, in c: ConditionsSample) -> String? {
+    static func describe(_ feature: ConditionFeature, in c: ConditionsSample, locale: Locale) -> String? {
         switch feature {
         case .swellHeight:
             guard let v = sanitise(c.swellWaveHeightMeters, feature: feature) else { return nil }
-            return "\(oneDecimal(v)) m swell"
+            return "\(SurfConditionsFormatter.meters(v, locale: locale)) swell"
         case .swellPeriod:
             guard let v = sanitise(c.swellWavePeriodSeconds, feature: feature) else { return nil }
             return "\(Int(v.rounded())) s period"
@@ -1094,27 +1101,26 @@ nonisolated private struct Model {
             return "\(compassPoint(v)) swell"
         case .windWaveHeight:
             guard let v = sanitise(c.windWaveHeightMeters, feature: feature) else { return nil }
-            return v < 0.25 ? "little wind chop" : "\(oneDecimal(v)) m wind chop"
+            return v < 0.25 ? "little wind chop" : "\(SurfConditionsFormatter.meters(v, locale: locale)) wind chop"
         case .waveHeight:
             guard let v = sanitise(c.waveHeightMeters, feature: feature) else { return nil }
-            return "\(oneDecimal(v)) m surf"
+            return "\(SurfConditionsFormatter.meters(v, locale: locale)) modeled wave height"
         case .windSpeed:
             guard let v = sanitise(c.windSpeedKph, feature: feature) else { return nil }
-            let kph = Int(v.rounded())
-            if v < 5 { return "glassy (\(kph) km/h)" }
-            if v < 12 { return "light wind (\(kph) km/h)" }
-            if v < 25 { return "moderate wind (\(kph) km/h)" }
-            return "strong wind (\(kph) km/h)"
+            let speed = SurfConditionsFormatter.speed(v, locale: locale)
+            if v < 5 { return "glassy (\(speed))" }
+            if v < 12 { return "light wind (\(speed))" }
+            if v < 25 { return "moderate wind (\(speed))" }
+            return "strong wind (\(speed))"
         case .windDirection:
             guard let v = sanitise(c.windDirectionDegrees, feature: feature) else { return nil }
             return "wind from \(compassPoint(v))"
         case .seaTemperature:
             guard let v = sanitise(c.seaSurfaceTemperatureC, feature: feature) else { return nil }
-            return "\(Int(v.rounded()))\u{00B0}C water"
+            return "\(SurfConditionsFormatter.temperature(v, locale: locale)) water"
         case .seaLevel:
             guard let v = sanitise(c.seaLevelHeightMeters, feature: feature) else { return nil }
-            let sign = v >= 0 ? "+" : "\u{2212}"
-            return "\(sign)\(oneDecimal(abs(v))) m tide"
+            return "\(SurfConditionsFormatter.seaLevel(v, locale: locale)) tide from mean"
         case .tideTrend:
             guard let t = c.tideTrend else { return nil }
             switch t {
@@ -1124,12 +1130,6 @@ nonisolated private struct Model {
             case .low: return "low tide"
             }
         }
-    }
-
-    private static func oneDecimal(_ v: Double) -> String {
-        // String(format:) with no locale argument is non-localised, so the decimal
-        // separator is always "." — required for deterministic output.
-        String(format: "%.1f", v)
     }
 
     private static func compassPoint(_ degrees: Double) -> String {
