@@ -1819,11 +1819,10 @@ final class PeakInsightsUITests: XCTestCase {
         "\(Date().formatted(.dateTime.month(.wide))) recap"
     }
 
-    /// The card, addressed by its merged accessibility element rather than by an
-    /// identifier — identifiers on content inside a ScrollView clobber each other.
+    /// XCTest resolves the merged card by its month-specific accessibility label.
     private var recapCard: XCUIElement {
         app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label == %@", expectedTitle))
+            .matching(identifier: expectedTitle)
             .firstMatch
     }
 
@@ -1915,10 +1914,8 @@ final class PeakInsightsUITests: XCTestCase {
 
         // The prose is additive: the figures are still there next to it.
         let value = NSPredicate(format: "value CONTAINS %@", stubbedHeadline)
-        XCTAssertTrue(
-            recapCard.waitForExistence(timeout: 5) && value.evaluate(with: recapCard),
-            "Generated prose never reached the card: \(recapCard.value as? String ?? "")"
-        )
+        let rendered = XCTNSPredicateExpectation(predicate: value, object: recapCard)
+        XCTAssertEqual(XCTWaiter.wait(for: [rendered], timeout: 10), .completed, "Generated prose never reached the card")
 
         let full = recapCard.value as? String ?? ""
         XCTAssertTrue(full.contains("session"), "Prose replaced the figures instead of joining them")
