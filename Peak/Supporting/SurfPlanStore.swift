@@ -11,6 +11,11 @@ nonisolated struct SurfPlan: Codable, Equatable, Identifiable {
     let fetchedAt: Date
     let summary: String
 
+    var widgetGlance: PeakPlanGlance {
+        PeakPlanGlance(id: id, spotKey: spotKey, spotName: spotName, gearKeys: gearKeys,
+                       start: start, end: end, fetchedAt: fetchedAt, summary: summary)
+    }
+
     func isUsable(at now: Date) -> Bool {
         start < end && end > now && now.timeIntervalSince(fetchedAt) < 6 * 3600
             && fetchedAt <= now.addingTimeInterval(60)
@@ -49,8 +54,7 @@ enum SurfPlanStore {
     private static func publish(_ plan: SurfPlan?) {
         guard !TestingDefaults.isRunningTests else { return }
         var snapshot = PeakWidgetStore.read()
-        snapshot.planGlance = plan.map { PeakPlanGlance(id: $0.id, spotKey: $0.spotKey, spotName: $0.spotName,
-            gearKeys: $0.gearKeys, start: $0.start, end: $0.end, fetchedAt: $0.fetchedAt, summary: $0.summary) }
+        snapshot.planGlance = plan?.widgetGlance
         PeakWidgetStore.write(snapshot)
         PeakWidgetRefresh.reloadTimelines()
     }

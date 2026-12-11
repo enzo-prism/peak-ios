@@ -27,12 +27,22 @@ enum ActiveSessionCalculator {
     /// Builds the editor's starting draft from an ended session. `spots` is the
     /// current spot library; the session's `spotKey` is matched against it so
     /// the spot arrives preselected (and the draft stays save-ready).
-    static func makeDraft(from record: EndedSessionRecord, spots: [Spot], gear: [Gear] = []) -> SessionDraft {
+    static func makeDraft(from record: EndedSessionRecord, spots: [Spot], gear: [Gear] = [],
+                          savedPlan: SurfPlan? = nil) -> SessionDraft {
         var draft = SessionDraft()
-        if let plan = record.state.plannedSetup, let id = plan.id {
-            draft.surfPlan = SurfPlan(id: id, spotKey: plan.spotKey, spotName: plan.spotName,
-                                      gearKeys: plan.gearKeys, start: plan.start, end: plan.end,
-                                      fetchedAt: plan.fetchedAt, summary: plan.summary)
+        if var plan = record.state.plannedSetup {
+            // A 3.7 widget snapshot has no ID. Reconcile the entire original
+            // forecast before linking it to a plan in the phone library.
+            if plan.id == nil, let savedPlan {
+                var original = savedPlan.widgetGlance
+                original.id = nil
+                if original == plan { plan.id = savedPlan.id }
+            }
+            if let id = plan.id {
+                draft.surfPlan = SurfPlan(id: id, spotKey: plan.spotKey, spotName: plan.spotName,
+                                          gearKeys: plan.gearKeys, start: plan.start, end: plan.end,
+                                          fetchedAt: plan.fetchedAt, summary: plan.summary)
+            }
         }
         draft.date = record.state.startDate
         draft.durationMinutes = durationMinutes(from: record.state.startDate, to: record.endedAt)

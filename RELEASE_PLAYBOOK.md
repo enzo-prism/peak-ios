@@ -4,6 +4,8 @@
 
 Peak uses ASC app `6757644027`, bundle `com.designprism.peak`, team `L49MKXGVM4`. App Store Connect reports public version 3.7 as `READY_FOR_SALE`. The owner requested 3.8 build 1 for internal TestFlight testing and matching main/prod source branches. The separate Watch build remains on its validation branch pending ocean trials.
 
+For the delivered binary, use the [3.8 build 1 release record](https://github.com/enzo-prism/peak-ios/releases/tag/v3.8-build1). Its attached JSON records the exact archive source, IPA checksum, App Store Connect build ID, internal group and test results. Create the tag and publish the receipt only after Apple confirms internal availability.
+
 ## Source and build identity
 
 Use an isolated branch/worktree for a candidate and preserve unrelated local edits. Reconcile release fixes into `main` through a reviewed PR with passing checks. Do not force-push or silently repoint `prod`. A release record must name the exact source SHA, version/build, ASC build ID, archive/export artifacts, verification evidence and submission/publication dates.

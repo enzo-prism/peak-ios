@@ -86,6 +86,7 @@ suppress_keyboard_prompts() {
   xcrun simctl spawn "${DESTINATION_UDID}" defaults write com.apple.assistant.support "Dictation Enabled" -bool false
   xcrun simctl spawn "${DESTINATION_UDID}" defaults write com.apple.Preferences DidShowContinuousPathIntroduction -bool true
   xcrun simctl spawn "${DESTINATION_UDID}" defaults write com.apple.keyboard.preferences DidShowGestureKeyboardIntroduction -bool true
+  xcrun simctl spawn "${DESTINATION_UDID}" defaults write com.apple.keyboard.preferences AutomaticMinimizationEnabled -bool false
 }
 suppress_keyboard_prompts >/dev/null 2>&1 || true
 

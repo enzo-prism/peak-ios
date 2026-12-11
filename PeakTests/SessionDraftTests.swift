@@ -870,6 +870,12 @@ final class ExperienceBoundaryTests: XCTestCase {
             let date = now.addingTimeInterval(offset)
             XCTAssertEqual(plan.isUsable(at: date), glance.isUsable(at: date))
         }
+        let record = EndedSessionRecord(state: ActiveSessionState(startDate: now, plannedSetup: glance), endedAt: end)
+        XCTAssertEqual(ActiveSessionCalculator.makeDraft(from: record, spots: [], savedPlan: plan).surfPlan, plan)
+        let replacement = SurfPlan(id: UUID(), spotKey: "spot", spotName: "Spot", gearKeys: [],
+                                   start: now, end: end, fetchedAt: now.addingTimeInterval(1), summary: "")
+        XCTAssertNil(ActiveSessionCalculator.makeDraft(from: record, spots: [], savedPlan: replacement).surfPlan)
+
     }
 
     func testEndedSurfRetainsExplicitSetupButExcludesArchivedGear() {
