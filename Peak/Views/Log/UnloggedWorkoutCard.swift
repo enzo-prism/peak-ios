@@ -76,6 +76,7 @@ struct UnloggedWorkoutCard: View {
                     }
                     .padding(Theme.Spacing.l)
                     .glassCard(cornerRadius: Theme.Radius.section, tint: Theme.glassDimTint, isInteractive: false)
+                    .padding(.horizontal)
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("log.unloggedWorkout")

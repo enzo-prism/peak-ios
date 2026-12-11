@@ -94,6 +94,20 @@ final class PeakPolishAcceptanceTests: XCTestCase {
         XCTAssertFalse(app.alerts.firstMatch.exists)
     }
 
+    func testQuiverArchiveFilterCanBeAppliedAndClearedFromTheList() {
+        let app = launch()
+        tapTab("Quiver", in: app)
+        app.buttons["quiver.options"].tap()
+        let archived = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Show archived")).firstMatch
+        XCTAssertTrue(archived.waitForExistence(timeout: 5))
+        archived.tap()
+        let clear = app.buttons["Hide archived gear"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 5))
+        clear.tap()
+        XCTAssertTrue(clear.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["quiver.compare"].exists)
+    }
+
     func testComparisonStartsAtRecentSpotAndShowsPerBoardProgress() {
         let app = launch()
         tapTab("Quiver", in: app)

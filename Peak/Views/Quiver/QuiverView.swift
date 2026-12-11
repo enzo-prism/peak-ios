@@ -92,11 +92,23 @@ struct QuiverView: View {
                     NavigationLink {
                         QuiverAdvisorView()
                     } label: {
-                        Label("Compare Boards", systemImage: "chart.bar.xaxis")
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        HStack(spacing: 12) {
+                            Image(systemName: "chart.bar.xaxis")
+                            Text("Compare Boards").font(.headline)
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right").font(.caption.bold())
+                        }
+                        .padding(.horizontal)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .foregroundStyle(Theme.kelp)
+                        .background(Theme.kelp.opacity(0.09), in: RoundedRectangle(cornerRadius: Theme.Radius.input))
+                        .contentShape(Rectangle())
                     }
                     .accessibilityIdentifier("quiver.compare")
-                    filterCard
+                    if showArchived {
+                        Button("Hide archived gear", systemImage: "archivebox") { showArchived = false }
+                            .font(.subheadline)
+                    }
 
                     if visibleGear.isEmpty {
                     EmptyStateView(
@@ -118,6 +130,18 @@ struct QuiverView: View {
 
     @ToolbarContentBuilder
     private var quiverToolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu {
+                Picker("Sort gear", selection: $sortOption) {
+                    ForEach(QuiverSortOption.allCases) { Text($0.rawValue).tag($0) }
+                }
+                Toggle("Show archived", isOn: $showArchived)
+            } label: {
+                Label("Quiver options", systemImage: "arrow.up.arrow.down")
+            }
+            .accessibilityValue(sortOption.rawValue)
+            .accessibilityIdentifier("quiver.options")
+        }
         ToolbarItem(placement: .navigationBarTrailing) {
             Button {
                 showEditor = true
@@ -127,27 +151,6 @@ struct QuiverView: View {
             .accessibilityLabel("Add gear")
             .accessibilityIdentifier("quiver.add")
         }
-    }
-
-    private var filterCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Group {
-                if typeSize.isAccessibilitySize {
-                    Picker("Sort", selection: $sortOption) {
-                        ForEach(QuiverSortOption.allCases) { Text($0.rawValue).tag($0) }
-                    }.pickerStyle(.menu)
-                } else {
-                    Picker("Sort", selection: $sortOption) {
-                        ForEach(QuiverSortOption.allCases) { Text($0.rawValue).tag($0) }
-                    }.pickerStyle(.segmented)
-                }
-            }
-
-            Toggle("Show archived", isOn: $showArchived)
-                .toggleStyle(SwitchToggleStyle(tint: Theme.surfGreen))
-        }
-        .padding(Theme.Spacing.l)
-        .glassCard(cornerRadius: Theme.Radius.card, tint: Theme.glassDimTint, isInteractive: true)
     }
 
     private func gearSection(kind: GearKind, items: [Gear]) -> some View {
@@ -263,9 +266,15 @@ private struct QuiverGearRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 12) {
+                Image(systemName: gear.kind.systemImage)
+                    .font(.title3)
+                    .frame(width: 42, height: 42)
+                    .foregroundStyle(Theme.kelp)
+                    .background(Theme.kelp.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(gear.name)
-                        .font(.headline.weight(.semibold))
+                        .font(.system(.title3, design: .serif, weight: .semibold))
                         .foregroundStyle(Theme.textPrimary)
                     Text(gear.profileSummary ?? gear.kind.label)
                         .font(.caption)

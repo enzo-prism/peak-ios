@@ -24,6 +24,9 @@ final class ContrastTests: XCTestCase {
             let strong = blend(resolved(Theme.glassStrongTint), over: base)
 
             let samples: [(String, Color, RGBA, CGFloat)] = [
+                ("date and action ink on paper (\(name))", Theme.kelp, resolved(Theme.paper), 7.0),
+                ("journal notes on paper (\(name))", Theme.textSecondary, resolved(Theme.paper), 7.0),
+                ("button text on accent (\(name))", Theme.textInverse, resolved(Theme.accent), 4.5),
                 ("textPrimary on background (\(name))", Theme.textPrimary, base, 7.0),
                 ("textPrimary on card (\(name))", Theme.textPrimary, card, 7.0),
                 ("textPrimary on dim (\(name))", Theme.textPrimary, dim, 7.0),

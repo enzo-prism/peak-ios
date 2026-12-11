@@ -4,27 +4,24 @@ import SwiftUI
 struct SessionRowView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let session: SurfSession
-    /// Opt-in: the Log tab passes true to show cropped media previews. History keeps the default
-    /// (false) so its rows stay pixel- and hit-area-identical.
+    /// Log previews attached media; History stays compact for scanning.
     var showsMediaPreviews: Bool = false
-    @Namespace private var chipNamespace
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             headerLayout {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(session.date.sessionTitle)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.textMuted)
-                    Text(session.spot?.name ?? "Unknown spot")
-                        .font(.headline.weight(.bold))
-                        .foregroundStyle(Theme.textPrimary)
-                }
-                Spacer()
+                Text(session.date.sessionTitle)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.kelp)
                 if session.rating > 0 {
+                    Spacer(minLength: 0)
                     RatingStarsView(rating: session.rating)
                 }
             }
+            Text(session.spot?.name ?? "Unknown spot")
+                .font(.system(.title3, design: .serif, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
 
             GlassContainer(spacing: 8) {
                 // Wrap chips to a second line instead of clipping the trailing edge at large
@@ -48,7 +45,8 @@ struct SessionRowView: View {
                 Label(session.boardNames, systemImage: "surfboard").font(.subheadline)
             }
             if let note = session.recallNote {
-                Text(note).font(.subheadline).lineLimit(2)
+                Text(note).font(.subheadline).foregroundStyle(Theme.textSecondary)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
             }
             if showsMediaPreviews && !session.media.isEmpty {
                 mediaPreviewStrip
@@ -56,11 +54,7 @@ struct SessionRowView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(Theme.Spacing.l)
-        // Not interactive glass: the row is wrapped by callers in a NavigationLink
-        // + PressFeedbackButtonStyle, which owns the press feedback. Interactive
-        // glass here only adds a misleading shimmer and runs the most expensive
-        // glass path on the app's densest scrolling list (Apple reserves the
-        // interactive material for controls, not scrolling content).
+        // The content surface stays opaque. Row navigation owns the press feedback.
         .glassCard(cornerRadius: Theme.Radius.card, tint: Theme.glassDimTint, isInteractive: false)
         .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityIdentifier("history.row")
@@ -87,14 +81,9 @@ struct SessionRowView: View {
                 Image(systemName: "water.waves")
                     .foregroundStyle(Theme.surfGreen)
                 Text(wave)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .font(.caption.weight(.semibold))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .glassCapsule(tint: Theme.glassDimTint, isInteractive: false)
-            .glassUnion(id: "chips", namespace: chipNamespace)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Wave height \(wave)")
             .accessibilityIdentifier("history.row.waveHeight")
@@ -119,10 +108,6 @@ struct SessionRowView: View {
             .font(.caption.weight(.semibold))
             .lineLimit(1)
             .minimumScaleFactor(0.8)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .glassCapsule(tint: Theme.glassDimTint, isInteractive: false)
-            .glassUnion(id: "chips", namespace: chipNamespace)
     }
 
     private var mediaPreviewStrip: some View {
@@ -155,15 +140,11 @@ private struct RatingStarsView: View {
     let rating: Int
 
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(1...5, id: \.self) { value in
-                Image(systemName: value <= rating ? "star.fill" : "star")
-                    .font(.caption2)
-                    .foregroundStyle(value <= rating ? Theme.textPrimary : Theme.textMuted.opacity(0.5))
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Rated \(rating) out of 5")
+        Label("\(rating)/5", systemImage: "star.fill")
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Theme.kelp)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Rated \(rating) out of 5")
     }
 }
 

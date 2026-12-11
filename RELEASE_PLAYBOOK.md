@@ -1,5 +1,9 @@
 # Peak iOS release playbook
 
+## 3.9 design release
+
+The owner requested matching main/prod branches and internal TestFlight distribution. Build 1 uses the app and widget distribution profiles. The [3.9 release receipt](https://github.com/enzo-prism/peak-ios/releases/tag/v3.9-build1) identifies the clean archive source, signed IPA checksum, Apple build and test results. See the [design and device checklist](docs/PEAK_3_9.md).
+
 ## December 10, 2026 release state
 
 Peak uses ASC app `6757644027`, bundle `com.designprism.peak`, team `L49MKXGVM4`. App Store Connect reports public version 3.7 as `READY_FOR_SALE`. The owner requested 3.8 build 1 for internal TestFlight testing and matching main/prod source branches. The separate Watch build remains on its validation branch pending ocean trials.

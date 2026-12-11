@@ -3,8 +3,7 @@ import UIKit
 
 /// Peak's design tokens. Every color is dynamic, resolving per trait
 /// collection, so the whole app supports light and dark mode through this one
-/// file. The palette stays monochrome (ink on paper in light, foam on ocean in
-/// dark) with a single green success accent.
+/// file. Warm paper, deep water and kelp ink anchor the journal.
 enum Theme {
     // MARK: - Base palette
 
@@ -15,8 +14,16 @@ enum Theme {
 
     // MARK: - Canvas
 
-    /// App canvas: white paper in light, near-black ocean in dark.
-    static let background = dynamic(light: UIColor.white, dark: UIColor(white: 0.04, alpha: 1))
+    /// Warm paper in daylight and deep green charcoal in the dark.
+    static let background = dynamic(
+        light: UIColor(red: 0.965, green: 0.962, blue: 0.937, alpha: 1),
+        dark: UIColor(red: 0.039, green: 0.071, blue: 0.067, alpha: 1)
+    )
+    static let paper = dynamic(light: .white, dark: UIColor(red: 0.075, green: 0.12, blue: 0.11, alpha: 1))
+    static let kelp = dynamic(
+        light: UIColor(red: 0.055, green: 0.285, blue: 0.238, alpha: 1),
+        dark: UIColor(red: 0.60, green: 0.86, blue: 0.75, alpha: 1)
+    )
 
     // MARK: - Text
 
@@ -24,7 +31,7 @@ enum Theme {
     // tests enforce 7:1 for all body text over the tinted glass surfaces.
     static let textPrimary = dynamic(light: UIColor(white: 0.10, alpha: 1), dark: UIColor(white: 0.98, alpha: 1))
     static let textSecondary = dynamic(light: UIColor(white: 0.22, alpha: 1), dark: UIColor(white: 0.88, alpha: 1))
-    static let textMuted = dynamic(light: UIColor(white: 0.28, alpha: 1), dark: UIColor(white: 0.80, alpha: 1))
+    static let textMuted = dynamic(light: UIColor(white: 0.24, alpha: 1), dark: UIColor(white: 0.80, alpha: 1))
     /// Text placed on `glassStrongTint` (selected chips).
     static let textInverse = dynamic(light: UIColor(white: 0.98, alpha: 1), dark: UIColor(white: 0.06, alpha: 1))
 
@@ -35,8 +42,8 @@ enum Theme {
         dark: UIColor(red: 1.0, green: 0.52, blue: 0.50, alpha: 1)
     )
 
-    /// Monochrome accent used for tint: ink in light, foam in dark.
-    static let accent = textPrimary
+    /// Action and selection color, adapted for both appearances.
+    static let accent = kelp
 
     static let surfGreen = dynamic(
         light: UIColor(red: 0.00, green: 0.50, blue: 0.27, alpha: 1),
