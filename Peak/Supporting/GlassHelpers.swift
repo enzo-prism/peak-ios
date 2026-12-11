@@ -44,7 +44,10 @@ extension View {
         if isInteractive {
             controlSurface(shape: Capsule(), tint: tint)
         } else {
+            // Map annotations and badges can sit over photography or map tiles.
+            // Keep the lighter tint, with an opaque base for predictable text contrast.
             background(tint, in: Capsule())
+                .background(Theme.paper, in: Capsule())
         }
     }
 
