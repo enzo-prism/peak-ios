@@ -2,7 +2,22 @@
 
 Prepared 2026-09-04. Release acceptance is owner-led; external recruitment is optional future product research, not a release requirement. This is an execution kit; recruitment, device upgrades, and ocean testing have not been performed.
 
-## Current release and device evidence
+## Return visit checks
+
+1. Log a surf at break A with one board and a wetsuit. Save a distinctive next-time note and answer No for the board. Log another visit there without a note. Then log a surf at B with a different board.
+2. Open Log → By break offline. Search for the note. At A, open the earlier note and the latest visit separately. Verify dates, boards and observed sizes against each original.
+3. Tap Log here for A. Verify A is selected, the wetsuit remains and the declined board is explained. Confirm the rating, conditions, notes and buddies are fresh. Choose a board manually, switch breaks and check the manual choice survives. Cancel and confirm no session was added.
+4. Record a later Yes at A for the same board. Check the dated answer in Compare Boards and the next suggestion at A. Confirm the answer has no effect at B. Try clearing gear before keeping and reopening a draft.
+5. With a pinned break and duration, start Auto-fill Conditions. While waiting, change the break or time. Verify the old response leaves the draft unchanged and asks for another tap.
+6. Repeat on a phone outdoors with larger text and VoiceOver. Time an unaided repeat log and record whether the dated note changed a real choice. These are field checks, separate from simulator coverage.
+
+### Product rationale
+
+[Surfline’s manual log](https://support.surfline.com/hc/en-us/articles/52476596189083-How-to-Manually-Add-a-Session-to-Your-Surfline-Sessions-Log) supports missed recordings. [Surf Log](https://apps.apple.com/us/app/surf-log-surfing-tracker/id6475609613) and [SurfTrackr](https://apps.apple.com/us/app/surftrackr-surfing-journal/id1025249774) describe board and spot histories. The question for Peak is whether recalling a surfer’s own decision at the point of entry helps them on the next visit. These product descriptions establish available features. They provide no evidence of user preference or time savings.
+
+Apple’s [data entry](https://developer.apple.com/design/human-interface-guidelines/entering-data) and [disclosure](https://developer.apple.com/design/human-interface-guidelines/disclosure-controls) guidance informed optional defaults and expandable context. The notebook scopes [search](https://developer.apple.com/design/human-interface-guidelines/searching) to its visible entries. [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility) informed the scalable headers and 44-point actions.
+
+## Historical device evidence from September 2026
 
 ASC app `6757644027`: 3.2 is `READY_FOR_SALE`; 3.3 is `WAITING_FOR_REVIEW`, release type `MANUAL`. A new reliability build is a separate candidate and does not change the pending binary.
 

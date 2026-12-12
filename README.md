@@ -2,6 +2,12 @@
 
 Peak is a fast, private surf-session logbook. Track when you surfed, where you paddled out, what gear you rode, who you surfed with, and the conditions, then look back anytime.
 
+## Returning to a break
+
+Open **Log → By break** to see the last surf at each break, newest first. Search by name or the notes shown there. Tap a dated entry to open its source or the break name for all visits. **Log here** starts a fresh session. Adjust the setup before saving.
+
+Your answer to “Would you bring this board again?” affects automatic suggestions at that break. You can always pick the board yourself. To change an answer, open the original surf in History and tap **Next-time note**. See the [return-visit checks](docs/SURFER_VALIDATION.md#return-visit-checks).
+
 ## Current state
 
 Verified December 10, 2026:
@@ -169,7 +175,7 @@ Optional overrides:
 
 ## Testing
 
-The 3.9 suite discovers 678 unit cases on Xcode 27 and 677 on Xcode 26.6. Each UI suite discovers 86 cases, including device-specific and opt-in checks. The result gate rejects runtime warnings, failures and missing tests. For 3.7 evidence see [the previous acceptance record](docs/PEAK_3_7.md).
+The return-visit test gates require 686 unit cases on Xcode 27 and 685 on Xcode 26.6. Each UI suite requires 87 cases, including device-specific and opt-in checks. The result gate rejects runtime warnings, failures and missing tests. For 3.7 evidence see [the previous acceptance record](docs/PEAK_3_7.md).
 
 > **Run exactly one `xcodebuild` at a time.** The simulator is a single shared
 > resource; concurrent runs produce false failures that look like real bugs. See
