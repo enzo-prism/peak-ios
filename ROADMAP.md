@@ -1,8 +1,8 @@
 # Peak roadmap
 
-## Current priority, December 10, 2026
+## Current priority, December 2026
 
-Put Peak 3.8 in surfers’ hands and check whether they can retrieve their own note before a return visit. Start with the [phone checks and short field pilot](docs/SURFER_VALIDATION.md#38-phone-checks). Record real surf opportunities, whether each led to a log and whether a specific entry changed a decision about gear or timing. Keep the Watch companion on its validation branch until five real recordings are evaluated. Use the pilot findings to decide the next investment.
+Validate the [return visit](docs/SURFER_VALIDATION.md#return-visit-checks) with surfers who alternate between breaks. Check whether a saved note changes a choice, whether declining a board prevents the right prefill, and whether people can finish a repeat log unassisted in 30 seconds. Record missed surf opportunities and wrong defaults. Keep the Watch companion on its validation branch until five real recordings are evaluated.
 
 ## Historical feature plan
 

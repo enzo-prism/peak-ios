@@ -11,6 +11,7 @@ struct LogView: View {
     @Query(SurfSession.sortedByDateDescending(prefetch: [\.spot]))
     private var allSessions: [SurfSession]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
     /// New-session presentation goes through the shared coordinator so the app
     /// has exactly one presenter (`ContentView`); a second local sheet here
@@ -23,6 +24,7 @@ struct LogView: View {
     @State private var activeSession: ActiveSessionState?
     @State private var cachedMemory: OnThisDayMemory?
     @State private var cachedRecapYear: Int?
+    @State private var showsNotebook = false
     @State private var savedID: UUID?
     @State private var reflection: SurfSession?
     @AccessibilityFocusState private var takeawayFocused: Bool
@@ -62,11 +64,7 @@ struct LogView: View {
                         if !sessions.isEmpty {
                             GlassContainer(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 12) {
-                                    Text("Recent sessions")
-                                        .font(.system(.title2, design: .serif, weight: .semibold))
-                                        .foregroundStyle(Theme.textPrimary)
-                                        .accessibilityAddTraits(.isHeader)
-                                        .accessibilityIdentifier("log.recent.title")
+                                    recentHeader
                                     ForEach(sessions) { session in
                                         NavigationLink {
                                             SessionDetailView(session: session)
@@ -115,6 +113,7 @@ struct LogView: View {
                 }
                 .accessibilityIdentifier("log.scroll")
             }
+            .navigationDestination(isPresented: $showsNotebook) { BreakNotebookView() }
             .navigationTitle("Log")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -134,7 +133,10 @@ struct LogView: View {
         }
         .sheet(item: $reflection, onDismiss: { savedID = nil }) { SurfReflectionView(session: $0) }
         .onReceive(NotificationCenter.default.publisher(for: .peakSessionDidSave)) { event in
-            if let id = event.userInfo?["savedSessionID"] as? UUID { savedID = id }
+            if let id = event.userInfo?["savedSessionID"] as? UUID {
+                showsNotebook = false
+                savedID = id
+            }
         }
         .onAppear {
             showContent = true
@@ -163,6 +165,36 @@ struct LogView: View {
                 : nil
         } else {
             cachedRecapYear = nil
+        }
+    }
+
+    private var recentHeader: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
+            Text("Recent sessions")
+                .font(.system(.title2, design: .serif, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("log.recent.title")
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            if allSessions.contains(where: { $0.spot != nil }) {
+                Button {
+                    showsNotebook = true
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("By break")
+                        Image(systemName: "chevron.right").font(.caption.bold())
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .layoutPriority(1)
+                .accessibilityIdentifier("log.byBreak")
+            }
         }
     }
 

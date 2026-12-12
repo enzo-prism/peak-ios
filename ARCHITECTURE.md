@@ -9,6 +9,13 @@ This document describes the runtime structure, data model, and key flows in Peak
 - No backend, accounts, or in-app analytics SDK. Conditions networking is explicit Open-Meteo/NOAA action or an off-by-default forecast refresh opt-in. Optional voice use may download Apple speech assets after explicit recording action; inference remains on-device. User-selected system pickers and Files providers retain their system behavior. See `PRIVACY.md`.
 - Deployment target is iOS 17.0. Everything newer — Control Center controls (18), Foundation Models (26), interactive snippets (26) — is availability-gated and degrades to silence, never to a broken surface.
 
+**Return visits**
+- `BreakHistory.entries` groups the date-descending query by persistent spot ID. Each entry retains its newest visit and newest nonblank next-time note. A note from an older surf links to that surf. The notebook searches those records locally. Full-text history stays in History. The editor builds the index with its usage snapshots, outside the typing path.
+- `BreakHistory.draft` seeds only the spot and anchors the end to now. The shared session presenter applies `QuickLogDefaults`. A fresh suggestion uses the latest active setup at that break. A spot change replaces only a suggestion. A new break starts without guessed gear. Stored plans, recovered drafts and hand-picked gear keep their selections.
+- `QuickLogDefaults.setup` checks the newest explicit single-board answer per board at the same break. A No removes the board from automatic suggestions and newly prepared plans. It never substitutes a board. Compare Boards shows that answer separately from its size and period filters. Its rating samples still require a single board and three qualifying surfs.
+- `SessionDraft.ConditionsRequest` captures the break ID, coordinates, start, duration, wind and existing model readings at request time. An outdated response leaves the draft untouched. The user can request a fresh reading. No extra request runs automatically.
+- These changes reuse schema V13 and existing export fields. The search index and omission explanation live only in memory.
+
 **App Shell & Navigation**
 - Entry point: `Peak/PeakApp.swift`
 - Tabs and routes: `Peak/ContentView.swift`, coordinated by `Peak/Supporting/PeakNavigationCoordinator.swift`

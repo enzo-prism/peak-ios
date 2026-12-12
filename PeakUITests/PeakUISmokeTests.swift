@@ -33,6 +33,52 @@ final class PeakPolishAcceptanceTests: XCTestCase {
         return app
     }
 
+    func testBreakSearchFindsVisitByNoteAndExcludesOtherBreaks() {
+        let app = launch()
+        let browse = app.buttons["log.byBreak"]
+        XCTAssertTrue(browse.waitForExistence(timeout: 8))
+        browse.tap()
+        let otherBreak = app.buttons["break.log.san onofre state beach - old man's"]
+        XCTAssertTrue(otherBreak.waitForExistence(timeout: 8))
+        let field = app.searchFields.firstMatch
+        if !field.exists || !field.isHittable {
+            let searchButton = app.navigationBars.buttons["Search"].firstMatch
+            if searchButton.exists && searchButton.isHittable { searchButton.tap() }
+        }
+        XCTAssertTrue(field.waitForExistence(timeout: 8))
+        field.tap()
+        field.typeText("glassy")
+        let trestles = app.buttons["break.log.trestles"]
+        XCTAssertTrue(trestles.waitForExistence(timeout: 8))
+        XCTAssertTrue(otherBreak.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(trestles.isHittable)
+    }
+
+    func testLogFromBreakUsesItsSetupAndReturnsToTakeaway() throws {
+        let app = launch()
+        let browse = app.buttons["log.byBreak"]
+        XCTAssertTrue(browse.waitForExistence(timeout: 8))
+        browse.tap()
+        let notebook = app.scrollViews["break.scroll"]
+        XCTAssertTrue(notebook.waitForExistence(timeout: 8))
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "By break"
+        shot.lifetime = .keepAlways
+        add(shot)
+        let log = app.buttons["break.log.trestles"]
+        scrollToVisible(log, in: notebook, app: app)
+        XCTAssertTrue(log.isHittable)
+        log.tap()
+        let spot = app.textFields["session.editor.spot"]
+        XCTAssertTrue(spot.waitForExistence(timeout: 8))
+        XCTAssertEqual(spot.value as? String, "Trestles")
+        let summary = app.buttons["session.editor.gearSummary"]
+        XCTAssertTrue(summary.label.contains("Fish"))
+        XCTAssertFalse(summary.label.contains("Midlength"))
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.buttons["Anything to remember here next time?"].waitForExistence(timeout: 8))
+    }
+
     func testFirstSurfTakeawayReturnsInHistoryAndAtSameBreak() {
         let app = launch(empty: true)
         app.buttons["Log a finished surf"].tap()
@@ -178,18 +224,26 @@ final class PeakPolishAcceptanceTests: XCTestCase {
                 // The native sidebar is a left-edge collection of destination
                 // cells. Scope to it instead of matching duplicate content
                 // headings or using Application.frame as the display bounds.
-                let bounds = app.windows.firstMatch.frame
+                // One snapshot keeps the column and every row in the same
+                // layout pass, including during a slow orientation transition.
+                guard let window = try? app.windows.firstMatch.snapshot() else { return false }
+                let bounds = window.frame
                 guard !bounds.isEmpty else { return false }
-                return app.collectionViews.allElementsBoundByIndex.contains { column in
+                func descendants(_ node: any XCUIElementSnapshot, of type: XCUIElement.ElementType) -> [any XCUIElementSnapshot] {
+                    node.children.flatMap { child -> [any XCUIElementSnapshot] in
+                        child.elementType == type ? [child] : descendants(child, of: type)
+                    }
+                }
+                return descendants(window, of: .collectionView).contains { column in
                     let frame = column.frame
                     guard !frame.isEmpty, abs(frame.minX - bounds.minX) < 32,
                           frame.maxX < bounds.midX else { return false }
+                    let cells = descendants(column, of: .cell)
                     let rows = ["Log", "History", "Stats", "Quiver"].compactMap { title -> CGRect? in
-                        column.cells.matching(NSPredicate(format: "label == %@", title))
-                            .allElementsBoundByIndex.first(where: {
-                                let row = $0.frame
-                                return !row.isEmpty && bounds.contains(CGPoint(x: row.midX, y: row.midY))
-                            })?.frame
+                        cells.first(where: {
+                            let row = $0.frame
+                            return $0.label == title && !row.isEmpty && bounds.contains(CGPoint(x: row.midX, y: row.midY))
+                        })?.frame
                     }.sorted { $0.minY < $1.minY }
                     guard rows.count >= 2 else { return false }
                     return zip(rows, rows.dropFirst()).allSatisfy { previous, next in
@@ -206,7 +260,7 @@ final class PeakPolishAcceptanceTests: XCTestCase {
                     showSidebar.tap()
                 }
             }
-            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: visible, object: nil)], timeout: 5), .completed,
+            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: visible, object: nil)], timeout: 15), .completed,
                            "The shipping sidebar must show its destination column")
         }
         for title in ["History", "Stats", "Quiver"] {

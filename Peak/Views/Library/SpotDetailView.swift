@@ -47,17 +47,15 @@ private struct SpotDetailLoadedView: View {
                     LazyVStack(alignment: .leading, spacing: 16) {
                         headerCard
 
-                        if let last = sessions.first(where: { $0.recallNote != nil || !$0.boardNames.isEmpty }) {
-                            NavigationLink {
-                                SessionDetailView(session: last)
-                            } label: {
-                                VStack(alignment: .leading) {
-                                    Text("Last time here").font(.headline)
-                                    SurfRecallView(session: last)
-                                }
-                                .padding().glassCard()
+                        VStack(alignment: .leading, spacing: 12) {
+                            if let history = BreakHistory.entries(in: sessions).first {
+                                VisitLinks(history: history)
+                                Divider()
                             }
+                            LogHereButton(spot: spot)
                         }
+                        .padding(Theme.Spacing.l)
+                        .glassCard(cornerRadius: Theme.Radius.card)
 
                         summarySection(metrics: metrics)
 

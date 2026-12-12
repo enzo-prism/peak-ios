@@ -238,11 +238,17 @@ struct BestWindowTodayCard: View {
             if let fetchedAt {
                 Text("Checked \(fetchedAt.formatted(date: .omitted, time: .shortened))")
                     .font(.caption).foregroundStyle(Theme.textMuted)
+                let setup = matchedSession(for: recommendation).map {
+                    QuickLogDefaults.setup(from: $0, sessions: sessions)
+                } ?? QuickLogDefaults.Setup()
+                if !setup.omittedBoards.isEmpty {
+                    Text("You wanted to try a different board here. The plan leaves out \(setup.omittedBoards.joined(separator: ", ")).")
+                        .font(.subheadline).foregroundStyle(Theme.kelp)
+                }
                 Button("Save surf plan", systemImage: "sun.horizon") {
                     guard let spot = selectedSpot else { return }
-                    let setup = matchedSession(for: recommendation)?.gear.filter { !$0.isArchived } ?? []
                     let plan = SurfPlan(id: UUID(), spotKey: spot.key, spotName: spot.name,
-                                        gearKeys: setup.map(\.key), start: recommendation.start,
+                                        gearKeys: setup.gear.map(\.key), start: recommendation.start,
                                         end: recommendation.end, fetchedAt: fetchedAt,
                                         summary: recommendation.factorSummary)
                     do {

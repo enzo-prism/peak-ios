@@ -5,6 +5,13 @@ All notable changes to Peak (iOS) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased · Return visits
+
+- Find a break from Log, search recent notes, open a dated surf or start a fresh log there. An older next-time note keeps its original date and setup.
+- New logs use gear from the chosen break. Answering No leaves that board out of automatic suggestions here and new plans until a later Yes. Manual choices remain available.
+- Compare Boards shows the latest answer separately from ratings and groups board histories in one pass.
+- Reopening a draft or saved plan preserves empty choices. Auto-fill ignores a late result when the break, pin, time, duration or wind has changed.
+
 ## [3.9] — Surf journal design
 
 - A photographic log action, separate surf timer and shorter welcome put the first save within reach.
