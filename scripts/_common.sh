@@ -111,6 +111,8 @@ if requested_os_raw:
 data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
 devices = data.get("devices", {})
 
+# A targeted iPad run must never silently turn into an iPhone run.
+family = "iPad" if (requested_name or "").startswith("iPad") else "iPhone"
 candidates = []
 for runtime, device_list in devices.items():
     if "iOS" not in runtime:
@@ -120,7 +122,7 @@ for runtime, device_list in devices.items():
     minor = int(m.group(2) or 0) if m else 0
     for device in device_list:
         name = device.get("name", "")
-        if not name.startswith("iPhone"):
+        if not name.startswith(family):
             continue
         udid = device.get("udid")
         if not udid:
@@ -128,7 +130,7 @@ for runtime, device_list in devices.items():
         candidates.append({"name": name, "udid": udid, "major": major, "minor": minor})
 
 if not candidates:
-    print("No available iPhone simulators found.", file=sys.stderr)
+    print(f"No available {family} simulators found.", file=sys.stderr)
     sys.exit(2)
 
 filtered = list(candidates)
@@ -144,7 +146,7 @@ matched = bool(filtered)
 if not filtered:
     if strict:
         detail = " and ".join(constraints) if constraints else "requested criteria"
-        print(f"No available iPhone simulator matches {detail}.", file=sys.stderr)
+        print(f"No available {family} simulator matches {detail}.", file=sys.stderr)
         sys.exit(2)
     filtered = list(candidates)
 
