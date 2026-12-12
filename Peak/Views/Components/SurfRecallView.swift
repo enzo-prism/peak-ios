@@ -9,7 +9,7 @@ struct SurfRecallView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(session.date.formatted(date: .abbreviated, time: .omitted))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Theme.textMuted)
             if !session.boardNames.isEmpty {
                 Label(session.boardNames, systemImage: "surfboard")
             }

@@ -64,7 +64,8 @@ private struct NotebookResults: View {
             .readableContentWidth()
         }
         .accessibilityIdentifier("break.scroll")
-        .searchable(text: $search, prompt: "Break or recent note")
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always),
+                    prompt: "Break or recent note")
         .background(Theme.background)
         .overlay {
             if matches.isEmpty {

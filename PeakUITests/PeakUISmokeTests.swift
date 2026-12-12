@@ -33,6 +33,27 @@ final class PeakPolishAcceptanceTests: XCTestCase {
         return app
     }
 
+    func testBreakSearchFindsVisitByNoteAndExcludesOtherBreaks() {
+        let app = launch()
+        let browse = app.buttons["log.byBreak"]
+        XCTAssertTrue(browse.waitForExistence(timeout: 8))
+        browse.tap()
+        let otherBreak = app.buttons["break.log.san onofre state beach - old man's"]
+        XCTAssertTrue(otherBreak.waitForExistence(timeout: 8))
+        let field = app.searchFields.firstMatch
+        if !field.exists || !field.isHittable {
+            let searchButton = app.navigationBars.buttons["Search"].firstMatch
+            if searchButton.exists && searchButton.isHittable { searchButton.tap() }
+        }
+        XCTAssertTrue(field.waitForExistence(timeout: 8))
+        field.tap()
+        field.typeText("glassy")
+        let trestles = app.buttons["break.log.trestles"]
+        XCTAssertTrue(trestles.waitForExistence(timeout: 8))
+        XCTAssertTrue(otherBreak.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(trestles.isHittable)
+    }
+
     func testLogFromBreakUsesItsSetupAndReturnsToTakeaway() throws {
         let app = launch()
         let browse = app.buttons["log.byBreak"]
