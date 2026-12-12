@@ -1576,6 +1576,7 @@ struct SessionEditorView: View {
     }
 
     private func fetchSurfConditions() {
+        guard !isFetchingConditions else { return }
         guard let spot = draft.selectedSpot,
               let latitude = spot.latitude,
               let longitude = spot.longitude else {
@@ -1598,37 +1599,38 @@ struct SessionEditorView: View {
 
         let request = draft.conditionsRequest
 
-        Task {
+        Task { @MainActor in
+            defer { isFetchingConditions = false }
+            let result: Result<SurfConditionsSnapshot, Error>
             do {
-                let snapshot = try await SurfConditionsService.fetch(
+                result = .success(try await SurfConditionsService.fetch(
                     start: request.date,
                     durationMinutes: request.durationMinutes,
                     latitude: latitude,
                     longitude: longitude
-                )
-                await MainActor.run {
-                    isFetchingConditions = false
-                    guard request == draft.conditionsRequest else {
-                        let message = "Your session changed. Tap Auto-fill Conditions again for the updated surf."
-                        surfConditionsNotice = SurfConditionsNotice(style: .info, message: message)
-                        AccessibilityNotification.Announcement(message).post()
-                        return
-                    }
-                    draft.applySurfConditions(snapshot)
-                    let message = successMessage(for: snapshot)
-                    surfConditionsNotice = SurfConditionsNotice(style: .success, message: message)
-                    // The result is visual-only otherwise; announce it so VoiceOver
-                    // users know the fetch finished and what was filled in.
-                    AccessibilityNotification.Announcement(message).post()
-                }
+                ))
             } catch {
-                await MainActor.run {
-                    isFetchingConditions = false
-                    let message = errorMessage(for: error)
-                    surfConditionsNotice = SurfConditionsNotice(style: .error, message: message)
-                    AccessibilityNotification.Announcement(message).post()
+                result = .failure(error)
+            }
+
+            guard !didSave else { return }
+            let notice: SurfConditionsNotice
+            if request != draft.conditionsRequest {
+                notice = SurfConditionsNotice(
+                    style: .info,
+                    message: "Your session changed. Tap Auto-fill Conditions again for the updated surf."
+                )
+            } else {
+                switch result {
+                case .success(let snapshot):
+                    draft.applySurfConditions(snapshot)
+                    notice = SurfConditionsNotice(style: .success, message: successMessage(for: snapshot))
+                case .failure(let error):
+                    notice = SurfConditionsNotice(style: .error, message: errorMessage(for: error))
                 }
             }
+            surfConditionsNotice = notice
+            AccessibilityNotification.Announcement(notice.message).post()
         }
     }
 

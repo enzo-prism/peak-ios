@@ -253,6 +253,13 @@ final class SessionDraftTests: XCTestCase {
         XCTAssertNotEqual(request, draft.conditionsRequest)
         draft.windCondition = nil
         XCTAssertEqual(request, draft.conditionsRequest)
+        draft.tideTrend = .falling
+        XCTAssertNotEqual(request, draft.conditionsRequest)
+        draft.tideTrend = nil
+        draft.waveHeightMeters = 1.8
+        XCTAssertNotEqual(request, draft.conditionsRequest)
+        draft.waveHeightMeters = nil
+        XCTAssertEqual(request, draft.conditionsRequest)
         draft.durationMinutes += 30
         XCTAssertNotEqual(request, draft.conditionsRequest)
         draft.durationMinutes -= 30

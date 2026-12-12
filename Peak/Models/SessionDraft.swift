@@ -228,12 +228,27 @@ struct SessionDraft {
         let date: Date
         let durationMinutes: Int
         let wind: WindCondition?
+        let readings: [Double?]
+        let tide: TideTrend?
+        let source: String?
+        let fetchedAt: Date?
+    }
+
+    private var conditionValues: [Double?] {
+        [
+            windSpeedKph, windDirectionDegrees, waveHeightMeters,
+            swellWaveHeightMeters, swellWavePeriodSeconds, swellWaveDirectionDegrees,
+            windWaveHeightMeters, windWavePeriodSeconds, windWaveDirectionDegrees,
+            seaSurfaceTemperatureC, seaLevelHeightM, conditionsLatitude, conditionsLongitude
+        ]
     }
 
     var conditionsRequest: ConditionsRequest {
         ConditionsRequest(spotID: selectedSpot?.persistentModelID,
                           latitude: selectedSpot?.latitude, longitude: selectedSpot?.longitude,
-                          date: date, durationMinutes: durationMinutes, wind: windCondition)
+                          date: date, durationMinutes: durationMinutes, wind: windCondition,
+                          readings: conditionValues, tide: tideTrend,
+                          source: conditionsSource, fetchedAt: conditionsFetchedAt)
     }
 
     mutating func applySurfConditions(_ snapshot: SurfConditionsSnapshot) {
@@ -295,12 +310,7 @@ struct SessionDraft {
             durationMinutes: durationMinutes,
             windCondition: windCondition,
             waveHeight: waveHeight,
-            conditions: [
-                windSpeedKph, windDirectionDegrees, waveHeightMeters,
-                swellWaveHeightMeters, swellWavePeriodSeconds, swellWaveDirectionDegrees,
-                windWaveHeightMeters, windWavePeriodSeconds, windWaveDirectionDegrees,
-                seaSurfaceTemperatureC, seaLevelHeightM, conditionsLatitude, conditionsLongitude
-            ],
+            conditions: conditionValues,
             tideTrend: tideTrend,
             conditionsSource: conditionsSource,
             conditionsFetchedAt: conditionsFetchedAt,
