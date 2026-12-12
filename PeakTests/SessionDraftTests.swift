@@ -230,6 +230,31 @@ final class SessionDraftTests: XCTestCase {
         XCTAssertTrue(draft.selectedBuddies.isEmpty)
     }
 
+    func testConditionsRequestDetectsBreakTimePinAndWindChanges() throws {
+        let f = try QuickLogFixture()
+        var draft = BreakHistory.draft(at: f.trestles)
+        draft.setDuration(60)
+        let request = draft.conditionsRequest
+        draft.notes = "Still typing"
+        draft.toggleGear(f.fish)
+        XCTAssertEqual(request, draft.conditionsRequest)
+        draft.selectSpot(f.oceanBeach)
+        XCTAssertNotEqual(request, draft.conditionsRequest)
+        draft.selectSpot(f.trestles)
+        f.trestles.latitude = 33.4
+        XCTAssertNotEqual(request, draft.conditionsRequest)
+        f.trestles.latitude = nil
+        draft.windCondition = .calm
+        XCTAssertNotEqual(request, draft.conditionsRequest)
+        draft.windCondition = nil
+        XCTAssertEqual(request, draft.conditionsRequest)
+        draft.durationMinutes += 30
+        XCTAssertNotEqual(request, draft.conditionsRequest)
+        draft.durationMinutes -= 30
+        draft.date.addTimeInterval(600)
+        XCTAssertNotEqual(request, draft.conditionsRequest)
+    }
+
     func testApplySurfConditionsPopulatesFields() {
         var draft = SessionDraft()
         let snapshot = SurfConditionsSnapshot(
@@ -251,8 +276,12 @@ final class SessionDraftTests: XCTestCase {
             tideTrend: .falling
         )
 
+        draft.waveHeight = .shoulderHigh
+        draft.observedSizeConfirmed = true
         draft.applySurfConditions(snapshot)
 
+        XCTAssertEqual(draft.waveHeight, .shoulderHigh)
+        XCTAssertEqual(draft.observedSizeConfirmed, true)
         XCTAssertEqual(draft.windSpeedKph, 12)
         XCTAssertEqual(draft.waveHeightMeters, 1.4)
         XCTAssertEqual(draft.conditionsSource, "Open-Meteo")
@@ -324,6 +353,103 @@ final class SessionDraftTests: XCTestCase {
     }
 
     // MARK: - Quick log: history defaults
+
+    func testDeclinedBoardIsLeftOutWithoutSubstitutingAnotherBoard() throws {
+        let fixture = try QuickLogFixture()
+        fixture.latest.wouldRideBoardAgain = false
+        var draft = SessionDraft()
+        QuickLogDefaults.apply(to: &draft, sessions: fixture.sessions)
+        XCTAssertEqual(draft.selectedGear.map(\.key), [fixture.wetsuit.key])
+        XCTAssertEqual(draft.omittedBoardNames, [fixture.fish.name])
+        XCTAssertEqual(fixture.latest.gear.count, 2)
+        draft.toggleGear(fixture.fish)
+        draft.selectSpot(fixture.oceanBeach)
+        XCTAssertFalse(QuickLogDefaults.spotDidChange(in: &draft, sessions: fixture.sessions))
+        XCTAssertTrue(draft.selectedGear.contains(fixture.fish))
+    }
+
+    func testBoardAnswerIsLocalToBreakAndNewestExplicitAnswerWins() throws {
+        let f = try QuickLogFixture()
+        let earlier = f.sessions[2]
+        earlier.wouldRideBoardAgain = false
+        XCTAssertTrue(QuickLogDefaults.setup(from: earlier, sessions: f.sessions).gear.isEmpty)
+        XCTAssertEqual(QuickLogDefaults.suggestedGear(for: f.oceanBeach, sessions: f.sessions), [f.log])
+        f.latest.gear = [f.log]
+        XCTAssertTrue(QuickLogDefaults.suggestedGear(for: f.trestles, sessions: f.sessions).isEmpty)
+        f.latest.wouldRideBoardAgain = true
+        XCTAssertEqual(QuickLogDefaults.setup(from: earlier, sessions: f.sessions).gear, [f.log])
+        f.latest.gear = [f.log, f.fish]
+        XCTAssertEqual(QuickLogDefaults.suggestedGear(for: f.trestles, sessions: f.sessions), [f.fish])
+    }
+
+    func testNewBreakClearsGuessAndSwitchingBackRestoresIt() throws {
+        let f = try QuickLogFixture()
+        var draft = SessionDraft()
+        QuickLogDefaults.apply(to: &draft, sessions: f.sessions)
+        draft.selectedSpot = nil
+        draft.spotName = "New reef"
+        XCTAssertTrue(QuickLogDefaults.spotDidChange(in: &draft, sessions: f.sessions))
+        XCTAssertTrue(draft.selectedGear.isEmpty)
+        draft.selectSpot(f.oceanBeach)
+        XCTAssertTrue(QuickLogDefaults.spotDidChange(in: &draft, sessions: f.sessions))
+        XCTAssertEqual(draft.selectedGear, [f.log])
+    }
+
+    func testRecoveryKeepsDeliberatelyClearedSpotAndGear() throws {
+        let f = try QuickLogFixture()
+        var draft = SessionDraft()
+        draft.notes = "Choose the spot later"
+        var restored = try SavedSessionDraft(draft).restore(
+            spots: [f.trestles], gear: [f.fish], buddies: [])
+        XCTAssertFalse(QuickLogDefaults.apply(to: &restored, sessions: f.sessions))
+        XCTAssertNil(restored.selectedSpot)
+        XCTAssertTrue(restored.selectedGear.isEmpty)
+        XCTAssertFalse(restored.gearIsSuggested)
+    }
+
+    func testEmptyPlanDoesNotFillFromUnrelatedSetup() throws {
+        let f = try QuickLogFixture()
+        let plan = SurfPlan(id: UUID(), spotKey: f.oceanBeach.key, spotName: f.oceanBeach.name,
+                            gearKeys: [], start: .now, end: Date().addingTimeInterval(3600),
+                            fetchedAt: .now, summary: "Morning")
+        var draft = try XCTUnwrap(SurfPlanStore.draft(for: plan, spots: [f.oceanBeach], gear: [f.log]))
+        XCTAssertFalse(QuickLogDefaults.apply(to: &draft, sessions: f.sessions))
+        XCTAssertTrue(draft.selectedGear.isEmpty)
+        XCTAssertEqual(draft.surfPlan, plan)
+    }
+
+    func testBreakHistoryKeepsOlderTakeawayWithItsSourceAndReflectsEdits() throws {
+        let f = try QuickLogFixture()
+        f.sessions[2].nextTimeNote = "Pack the log"
+        f.latest.nextTimeNote = "  "
+        let entries = BreakHistory.entries(in: f.sessions)
+        XCTAssertEqual(entries.map(\.id), [f.trestles.persistentModelID, f.oceanBeach.persistentModelID])
+        XCTAssertEqual(entries.map(\.count), [2, 1])
+        XCTAssertEqual(entries.first?.latest, f.latest)
+        XCTAssertEqual(entries.first?.earlierTakeaway, f.sessions[2])
+        XCTAssertNil(entries.last?.takeaway)
+        f.latest.nextTimeNote = "Earlier on the push"
+        let edited = try XCTUnwrap(BreakHistory.entries(in: f.sessions).first)
+        XCTAssertEqual(edited.takeaway, f.latest)
+        XCTAssertNil(edited.earlierTakeaway)
+        f.latest.spot = nil
+        XCTAssertEqual(BreakHistory.entries(in: f.sessions).last?.latest, f.sessions[2])
+        XCTAssertNil(BreakHistory.entries(in: [f.sessions[1]]).first?.takeaway)
+    }
+
+    func testLogHereStartsFreshAndUsesChosenBreak() throws {
+        let f = try QuickLogFixture()
+        var draft = BreakHistory.draft(at: f.oceanBeach)
+        QuickLogDefaults.apply(to: &draft, sessions: f.sessions)
+        XCTAssertTrue(draft.isAnchoredToNow)
+        XCTAssertEqual(draft.selectedSpot, f.oceanBeach)
+        XCTAssertEqual(draft.selectedGear, [f.log])
+        XCTAssertEqual(draft.rating, 0)
+        XCTAssertTrue(draft.notes.isEmpty)
+        XCTAssertTrue(draft.selectedBuddies.isEmpty)
+        XCTAssertFalse(draft.hasSurfConditions)
+        XCTAssertEqual(draft.durationMinutes, 0)
+    }
 
     func testDefaultsTakeTheLastSpotAndTheGearLastRiddenThere() throws {
         let fixture = try QuickLogFixture()

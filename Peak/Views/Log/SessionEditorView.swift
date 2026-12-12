@@ -100,6 +100,7 @@ struct SessionEditorView: View {
     @State private var scrollTarget: EditorAnchor?
     @State private var croppingItem: CropTarget?
     @State private var showArrange = false
+    @State private var breakHistory: [PersistentIdentifier: BreakHistory] = [:]
     @State private var spotSnapshots: [String: UsageSnapshot] = [:]
     @State private var gearSnapshots: [String: UsageSnapshot] = [:]
     @State private var buddySnapshots: [String: UsageSnapshot] = [:]
@@ -182,6 +183,9 @@ struct SessionEditorView: View {
     /// Usage aggregations are O(sessions × relationships); compute them once when the editor
     /// appears (or sessions change) instead of on every keystroke/slider tick in `body`.
     private func refreshUsageSnapshots() {
+        if isNewSession {
+            breakHistory = Dictionary(uniqueKeysWithValues: BreakHistory.entries(in: sessions).map { ($0.id, $0) })
+        }
         spotSnapshots = UsageMetricsCalculator.spotSnapshots(sessions: sessions)
         gearSnapshots = UsageMetricsCalculator.gearSnapshots(sessions: sessions)
         buddySnapshots = UsageMetricsCalculator.buddySnapshots(sessions: sessions)
@@ -285,7 +289,7 @@ struct SessionEditorView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This will replace any wind or wave values you've already set.")
+            Text("This updates wind and modeled conditions. The wave size you observed stays as you entered it.")
         }
         .onChange(of: selectedMediaItems) { _, newValue in
             handleMediaSelection(newValue)
@@ -453,12 +457,16 @@ struct SessionEditorView: View {
             whenField
 
             gearSummary
-            if isNewSession, let last = sessions.first(where: {
-                $0.spot?.key == draft.spotName.normalizedKey && ($0.recallNote != nil || !$0.boardNames.isEmpty)
-            }) {
-                DisclosureGroup("Last time at \(last.spot?.name ?? draft.spotName)") {
-                    SurfRecallView(session: last)
+            if let spot = draft.selectedSpot, let history = breakHistory[spot.persistentModelID] {
+                DisclosureGroup("Last time at \(spot.name)") {
+                    SurfRecallView(session: history.latest, expanded: true)
+                    if let note = history.earlierTakeaway {
+                        Divider()
+                        Text("Earlier next-time note").font(.subheadline.weight(.semibold))
+                        SurfRecallView(session: note, expanded: true)
+                    }
                 }
+                .id(history.id)
             }
 
             VStack(alignment: .leading, spacing: 4) {
@@ -718,8 +726,15 @@ struct SessionEditorView: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("session.editor.gearSummary")
 
+            if draft.gearIsSuggested, !draft.omittedBoardNames.isEmpty {
+                Text("You wanted to try a different board here. Left out \(draft.omittedBoardNames.joined(separator: ", ")).")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.kelp)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("session.editor.boardFeedback")
+            }
             if draft.gearIsSuggested, !draft.selectedGear.isEmpty {
-                Text("Suggested from your recent sessions.")
+                Text("Suggested from your last setup here.")
                     .font(.caption)
                     .foregroundStyle(Theme.textMuted)
                     .accessibilityIdentifier("session.editor.gearSuggestionHint")
@@ -1581,19 +1596,24 @@ struct SessionEditorView: View {
         isFetchingConditions = true
         surfConditionsNotice = SurfConditionsNotice(style: .info, message: "Fetching surf conditions...")
 
-        let start = draft.date
-        let duration = draft.durationMinutes
+        let request = draft.conditionsRequest
 
         Task {
             do {
                 let snapshot = try await SurfConditionsService.fetch(
-                    start: start,
-                    durationMinutes: duration,
+                    start: request.date,
+                    durationMinutes: request.durationMinutes,
                     latitude: latitude,
                     longitude: longitude
                 )
                 await MainActor.run {
                     isFetchingConditions = false
+                    guard request == draft.conditionsRequest else {
+                        let message = "Your session changed. Tap Auto-fill Conditions again for the updated surf."
+                        surfConditionsNotice = SurfConditionsNotice(style: .info, message: message)
+                        AccessibilityNotification.Announcement(message).post()
+                        return
+                    }
                     draft.applySurfConditions(snapshot)
                     let message = successMessage(for: snapshot)
                     surfConditionsNotice = SurfConditionsNotice(style: .success, message: message)

@@ -53,6 +53,8 @@ struct SessionDraft {
     /// surfer's pick, so a spot change can swap in the setup last used there.
     /// Any manual gear change clears it.
     var gearIsSuggested = false
+    /// Transient explanation for a fresh suggestion, never stored as session data.
+    var omittedBoardNames: [String] = []
 
     init() {}
 
@@ -215,6 +217,23 @@ struct SessionDraft {
         paddleDistanceMeters = stats.paddleDistanceMeters > 0 ? stats.paddleDistanceMeters : nil
         waveStatsSource = .auto
         linkedWorkoutID = workoutID
+    }
+
+    /// Capture values, not a mutable Spot reference. A response may arrive
+    /// after a break change, a pin edit, a time change or a manual wind edit.
+    struct ConditionsRequest: Equatable {
+        let spotID: PersistentIdentifier?
+        let latitude: Double?
+        let longitude: Double?
+        let date: Date
+        let durationMinutes: Int
+        let wind: WindCondition?
+    }
+
+    var conditionsRequest: ConditionsRequest {
+        ConditionsRequest(spotID: selectedSpot?.persistentModelID,
+                          latitude: selectedSpot?.latitude, longitude: selectedSpot?.longitude,
+                          date: date, durationMinutes: durationMinutes, wind: windCondition)
     }
 
     mutating func applySurfConditions(_ snapshot: SurfConditionsSnapshot) {

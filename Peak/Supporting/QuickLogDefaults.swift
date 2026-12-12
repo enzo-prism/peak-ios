@@ -21,23 +21,43 @@ enum QuickLogDefaults {
         sessions.lazy.compactMap(\.spot).first
     }
 
-    /// Gear from the most recent session *at this spot* that logged any —
-    /// boards follow breaks — falling back to the most recent setup anywhere.
-    /// Archived gear is never suggested.
+    /// Only suggest a setup from this break. A board the surfer explicitly
+    /// declined stays out until they answer Yes for that board here. Never
+    /// substitute a different board or infer feedback from a multi-board surf.
+    struct Setup {
+        var gear: [Gear] = []
+        var omittedBoards: [String] = []
+    }
+
+    static func setup(from source: SurfSession, sessions: [SurfSession]) -> Setup {
+        guard let spot = source.spot else { return Setup() }
+        let candidates = activeGear(source)
+        var undecided = Set(candidates.filter { $0.kind == .board }.map(\.persistentModelID))
+        var declined = Set<PersistentIdentifier>()
+        for visit in sessions {
+            if undecided.isEmpty { break }
+            guard let again = visit.wouldRideBoardAgain,
+                  visit.spot?.persistentModelID == spot.persistentModelID else { continue }
+            let boards = visit.gear.filter { $0.kind == .board }
+            guard boards.count == 1, let board = boards.first,
+                  undecided.remove(board.persistentModelID) != nil else { continue }
+            if !again { declined.insert(board.persistentModelID) }
+        }
+        return Setup(
+            gear: candidates.filter { !declined.contains($0.persistentModelID) },
+            omittedBoards: candidates.filter { declined.contains($0.persistentModelID) }.map(\.name).sorted()
+        )
+    }
+
+    static func suggestion(for spot: Spot?, sessions: [SurfSession]) -> Setup {
+        guard let spot, let source = sessions.first(where: {
+            $0.spot?.persistentModelID == spot.persistentModelID && !activeGear($0).isEmpty
+        }) else { return Setup() }
+        return setup(from: source, sessions: sessions)
+    }
+
     static func suggestedGear(for spot: Spot?, sessions: [SurfSession]) -> [Gear] {
-        if let spot {
-            let atSpot = sessions.first { session in
-                session.spot?.persistentModelID == spot.persistentModelID && !activeGear(session).isEmpty
-            }
-            if let atSpot {
-                return activeGear(atSpot)
-            }
-        }
-        for session in sessions {
-            let gear = activeGear(session)
-            if !gear.isEmpty { return gear }
-        }
-        return []
+        suggestion(for: spot, sessions: sessions).gear
     }
 
     /// Fills whatever a new draft is missing from history. A spot the draft
@@ -45,6 +65,8 @@ enum QuickLogDefaults {
     /// a typed spot name with no library match. Returns true if anything changed.
     @discardableResult
     static func apply(to draft: inout SessionDraft, sessions: [SurfSession]) -> Bool {
+        // Even an empty selection can be deliberate in a saved draft or plan.
+        guard !draft.isRecoveredDraft, draft.surfPlan == nil else { return false }
         var changed = false
         if draft.selectedSpot == nil,
            draft.spotName.trimmedNonEmpty == nil,
@@ -53,12 +75,9 @@ enum QuickLogDefaults {
             changed = true
         }
         if draft.selectedGear.isEmpty {
-            let gear = suggestedGear(for: draft.selectedSpot, sessions: sessions)
-            if !gear.isEmpty {
-                draft.selectedGear = gear
-                draft.gearIsSuggested = true
-                changed = true
-            }
+            // A blank suggestion can acquire gear on the next spot change.
+            draft.gearIsSuggested = true
+            if spotDidChange(in: &draft, sessions: sessions) { changed = true }
         }
         return changed
     }
@@ -68,11 +87,12 @@ enum QuickLogDefaults {
     /// the surfer picked by hand is left alone. Returns true if anything changed.
     @discardableResult
     static func spotDidChange(in draft: inout SessionDraft, sessions: [SurfSession]) -> Bool {
-        guard draft.gearIsSuggested, let spot = draft.selectedSpot else { return false }
-        let gear = suggestedGear(for: spot, sessions: sessions)
+        guard draft.gearIsSuggested else { return false }
+        let setup = suggestion(for: draft.selectedSpot, sessions: sessions)
+        draft.omittedBoardNames = setup.omittedBoards
+        let gear = setup.gear
         // Relationship arrays carry no order, so compare as sets.
-        guard !gear.isEmpty,
-              Set(gear.map(\.persistentModelID)) != Set(draft.selectedGear.map(\.persistentModelID)) else { return false }
+        guard Set(gear.map(\.persistentModelID)) != Set(draft.selectedGear.map(\.persistentModelID)) else { return false }
         draft.selectedGear = gear
         return true
     }

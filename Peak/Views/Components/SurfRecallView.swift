@@ -3,6 +3,8 @@ import SwiftUI
 
 struct SurfRecallView: View {
     let session: SurfSession
+    var expanded = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -15,7 +17,9 @@ struct SurfRecallView: View {
                 Text("Size you saw · \(size.label)").font(.subheadline)
             }
             if let note = session.recallNote {
-                Text(note).lineLimit(3)
+                Text(note)
+                    .lineLimit(expanded || typeSize.isAccessibilitySize ? nil : 3)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if let again = session.wouldRideBoardAgain {
                 Text(again ? "Would ride this board again" : "Would try a different board")
@@ -59,7 +63,12 @@ struct BreakNotebookCard: View {
                 } label: {
                     SurfRecallView(session: source)
                 }
+                .buttonStyle(.plain)
                 .accessibilityHint("Opens the original surf")
+                if let spot = source.spot {
+                    Divider()
+                    LogHereButton(spot: spot)
+                }
             }
             .padding().glassCard().padding(.horizontal)
         }
