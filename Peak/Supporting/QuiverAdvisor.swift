@@ -33,6 +33,12 @@ enum QuiverAdvisor {
         let gear: Gear
         let qualifyingCount: Int
         let sessions: [SurfSession]
+        /// Keep explicit preferences independent of the rating filters.
+        var latestAnswer: SurfSession? {
+            sessions.first { visit in
+                visit.wouldRideBoardAgain != nil && visit.gear.filter { $0.kind == .board }.count == 1
+            }
+        }
         var id: String { gear.key }
     }
 
@@ -57,18 +63,25 @@ enum QuiverAdvisor {
     static func compare(spot: Spot, height: WaveHeight?, period: SwellPeriodBand?,
                         gear: [Gear], sessions: [SurfSession]) -> Report {
         let candidates = gear.filter { $0.kind == .board && !$0.isArchived }
-        let atSpot = sessions.filter { $0.spot?.key == spot.key && (1...5).contains($0.rating) }
-        let comparable = atSpot.filter { session in
-            // Unknown conditions cannot stand in for a matching condition.
-            (height == nil || GearInsightsCalculator.waveBand(for: session) == height)
-                && (period == nil || session.swellWavePeriodSeconds.map(SwellPeriodBand.band(forSeconds:)) == period)
-                // A split-board surf cannot attribute its rating to one board.
-                && session.gear.filter { $0.kind == .board }.count == 1
-        }
-        // Walk relationships once rather than rescanning the entire logbook for
-        // every board. This remains linear as the quiver and library grow.
-        let byBoard = Dictionary(grouping: comparable) { session in
-            session.gear.first { $0.kind == .board }!.key
+        let key = spot.key
+        var history: [String: [SurfSession]] = [:]
+        var byBoard: [String: [SurfSession]] = [:]
+        var excluded = 0
+        // Gather all visits and the smaller comparison sample together.
+        // A split-board visit belongs to both histories and neither average.
+        for session in sessions where session.spot?.key == key {
+            let boards = session.gear.filter { $0.kind == .board }
+            for board in boards {
+                history[board.key, default: []].append(session)
+            }
+            guard (1...5).contains(session.rating) else { continue }
+            guard boards.count == 1, let board = boards.first,
+                  height == nil || GearInsightsCalculator.waveBand(for: session) == height,
+                  period == nil || session.swellWavePeriodSeconds.map(SwellPeriodBand.band(forSeconds:)) == period else {
+                excluded += 1
+                continue
+            }
+            byBoard[board.key, default: []].append(session)
         }
         let comparisons = candidates.compactMap { board -> Comparison? in
             let evidence = byBoard[board.key] ?? []
@@ -85,10 +98,10 @@ enum QuiverAdvisor {
         }
         let coverage = candidates.map { board in
             Coverage(gear: board, qualifyingCount: byBoard[board.key]?.count ?? 0,
-                     sessions: sessions.filter { $0.spot?.key == spot.key && $0.gear.contains { $0.key == board.key } }
+                     sessions: (history[board.key] ?? [])
                         .sorted { $0.date > $1.date })
         }.sorted { $0.gear.name.localizedStandardCompare($1.gear.name) == .orderedAscending }
         return Report(comparisons: comparisons, comparableConditionsSelected: height != nil && period != nil,
-                      excludedSessionCount: atSpot.count - comparable.count, coverage: coverage)
+                      excludedSessionCount: excluded, coverage: coverage)
     }
 }

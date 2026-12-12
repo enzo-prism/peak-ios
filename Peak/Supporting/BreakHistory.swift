@@ -40,6 +40,14 @@ struct BreakHistory: Identifiable {
         return result
     }
 
+    /// Search the text shown on the cards. History handles older records.
+    func matches(_ query: String) -> Bool {
+        guard let term = query.trimmedNonEmpty else { return true }
+        return spot.name.localizedStandardContains(term)
+            || latest.recallNote?.localizedStandardContains(term) == true
+            || earlierTakeaway?.nextTimeNote?.localizedStandardContains(term) == true
+    }
+
     static func draft(at spot: Spot) -> SessionDraft {
         var draft = SessionDraft()
         draft.selectSpot(spot)

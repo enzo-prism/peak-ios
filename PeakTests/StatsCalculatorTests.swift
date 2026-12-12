@@ -837,6 +837,10 @@ extension StatsCalculatorTests {
         let gear = try context.fetch(FetchDescriptor<Gear>())
         let spot = try XCTUnwrap(sessions.first?.spot)
         XCTAssertEqual(sessions.count, 10_000)
+        let visits = BreakHistory.entries(in: sessions)
+        XCTAssertEqual(visits.reduce(0) { $0 + $1.count }, sessions.lazy.compactMap(\.spot).count)
+        XCTAssertEqual(visits.first?.latest, sessions.first { $0.spot != nil })
+        XCTAssertEqual(Set(visits.map(\.id)).count, visits.count)
         XCTAssertEqual(LogbookQuery.answer("How many sessions?", sessions: sessions).sessions.count, 10_000)
         measure(metrics: [XCTClockMetric(), XCTMemoryMetric()]) {
             _ = LogbookQuery.answer("Which board did I use most?", sessions: sessions)

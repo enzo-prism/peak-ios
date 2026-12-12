@@ -52,7 +52,7 @@ struct QuiverAdvisorView: View {
                     if let suggested = report.suggestedBoard {
                         Label("\(suggested.name) rated higher in this cohort", systemImage: "surfboard")
                     } else {
-                        Text("No clear board preference yet")
+                        Text("No clear leader by rating yet")
                             .font(.headline)
                     }
                     Chart(report.comparisons) { comparison in
@@ -111,6 +111,19 @@ struct QuiverAdvisorView: View {
                              ? "\(coverage.qualifyingCount) of 3 qualifying surfs"
                              : "\(coverage.qualifyingCount) qualifying surfs")
                             .font(.headline)
+                        if let visit = coverage.latestAnswer, let again = visit.wouldRideBoardAgain {
+                            NavigationLink {
+                                SessionDetailView(session: visit)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(again ? "You’d bring this board again" : "You’d try a different board")
+                                        .font(.subheadline.weight(.semibold))
+                                    Text("Last answer here · \(visit.date.formatted(date: .abbreviated, time: .omitted))")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                .frame(minHeight: 44)
+                            }
+                        }
                         if coverage.sessions.isEmpty {
                             Text("Select this board when you next log a surf at this spot.")
                         }

@@ -24,11 +24,7 @@ private struct NotebookResults: View {
     }
 
     var body: some View {
-        let matches = entries.filter { entry in
-            guard let query = search.trimmedNonEmpty else { return true }
-            return entry.spot.name.localizedStandardContains(query)
-                || entry.takeaway?.nextTimeNote?.localizedStandardContains(query) == true
-        }
+        let matches = entries.filter { $0.matches(search) }
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Theme.Spacing.l) {
                 ForEach(matches) { history in
@@ -68,7 +64,7 @@ private struct NotebookResults: View {
             .readableContentWidth()
         }
         .accessibilityIdentifier("break.scroll")
-        .searchable(text: $search, prompt: "Break or latest note")
+        .searchable(text: $search, prompt: "Break or recent note")
         .background(Theme.background)
         .overlay {
             if matches.isEmpty {

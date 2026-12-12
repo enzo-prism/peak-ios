@@ -86,7 +86,12 @@ final class SessionDraftTests: XCTestCase {
         let sessions = [TestFixture.session(spot: spot, gear: [a], rating: 4),
                         TestFixture.session(spot: spot, gear: [a], rating: 0),
                         TestFixture.session(spot: spot, gear: [a,b], rating: 5)]
+        sessions[1].wouldRideBoardAgain = false
+        sessions[2].wouldRideBoardAgain = true
         let report = QuiverAdvisor.compare(spot: spot, height: nil, period: nil, gear: [a,b], sessions: sessions)
+        XCTAssertEqual(report.coverage.first { $0.id == a.key }?.latestAnswer, sessions[1])
+        XCTAssertNil(report.coverage.first { $0.id == b.key }?.latestAnswer)
+        XCTAssertEqual(report.excludedSessionCount, 1)
         XCTAssertTrue(report.comparisons.isEmpty)
         XCTAssertNil(report.suggestedBoard)
         XCTAssertEqual(report.coverage.first { $0.id == a.key }?.qualifyingCount, 1)
@@ -427,6 +432,11 @@ final class SessionDraftTests: XCTestCase {
         XCTAssertEqual(entries.map(\.count), [2, 1])
         XCTAssertEqual(entries.first?.latest, f.latest)
         XCTAssertEqual(entries.first?.earlierTakeaway, f.sessions[2])
+        let first = try XCTUnwrap(entries.first)
+        XCTAssertTrue(first.matches("  PACK "))
+        XCTAssertTrue(first.matches("glassy"))
+        XCTAssertTrue(first.matches("trestles"))
+        XCTAssertFalse(first.matches("Ocean Beach"))
         XCTAssertNil(entries.last?.takeaway)
         f.latest.nextTimeNote = "Earlier on the push"
         let edited = try XCTUnwrap(BreakHistory.entries(in: f.sessions).first)
