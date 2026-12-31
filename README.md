@@ -179,7 +179,7 @@ Optional overrides:
 
 ## Testing
 
-The return-visit and Apple integration gates require 704 unit cases on Xcode 27 and 703 on Xcode 26.6. Each UI suite requires 93 cases, including device-specific and opt-in checks. The result gate rejects runtime warnings, failures and missing tests. For 3.7 evidence see [the previous acceptance record](docs/PEAK_3_7.md).
+The return-visit and Apple integration gates require 706 unit cases on Xcode 27 and 705 on Xcode 26.6. Each UI suite requires 93 cases, including device-specific and opt-in checks. The result gate rejects runtime warnings, failures and missing tests. For 3.7 evidence see [the previous acceptance record](docs/PEAK_3_7.md).
 
 > **Run exactly one `xcodebuild` at a time.** The simulator is a single shared
 > resource; concurrent runs produce false failures that look like real bugs. See

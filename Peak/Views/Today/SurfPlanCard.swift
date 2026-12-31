@@ -111,6 +111,7 @@ struct SurfPlanCard: View {
             let workouts = try await HealthKitService.shared.fetchUnloggedSurfWorkouts(
                 existingSessions: sessions, since: saved.start.addingTimeInterval(-8 * 3600))
             guard plan?.id == saved.id else { return }
+            guard QuickLogCoordinator.shared.canPresentLookup() else { return }
             matchingWorkouts = workouts.filter { $0.start < saved.end && $0.end > saved.start }
             if matchingWorkouts.isEmpty { openManual(saved) } else { showWorkoutChoices = true }
         } catch {

@@ -28,11 +28,14 @@ struct ContentView: View {
         // Clearing on dismiss means a prefill is used exactly once: the next
         // manual "Log Session" starts fresh whether the surfer saved or cancelled.
         .sheet(isPresented: $quickLog.showNewSession, onDismiss: {
-            quickLog.pendingLog = nil
-            quickLog.pendingDraft = nil
-            quickLog.drainPendingLogFromStore()
+            quickLog.editorDidDismiss()
         }) {
             SessionEditorView(mode: .new, prefill: prefillDraft)
+        }
+        .alert("Another log was open", isPresented: $quickLog.showRetryNotice) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Return to Log and try opening the surf again.")
         }
         .task {
             if let url = TestingDefaults.launchDeepLinkURL {

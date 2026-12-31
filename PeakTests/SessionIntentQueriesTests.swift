@@ -543,13 +543,54 @@ final class SurfShortcutTests: XCTestCase {
         XCTAssertEqual(ActiveSessionStore.loadPendingLog(from: defaults), ended)
         XCTAssertFalse(SessionActivityController.start(state, defaults: defaults))
         presenter.showNewSession = false
-        presenter.drainPendingLogFromStore(defaults: defaults)
+        presenter.editorDidDismiss(defaults: defaults)
         XCTAssertTrue(presenter.showNewSession)
         XCTAssertEqual(presenter.pendingLog, ended)
         XCTAssertNil(presenter.pendingDraft)
         presenter.showNewSession = false
-        presenter.drainPendingLogFromStore(defaults: defaults)
+        presenter.editorDidDismiss(defaults: defaults)
         XCTAssertFalse(presenter.showNewSession)
+    }
+
+    func testTimerEndingDuringDismissalWaitsEvenForBlankEditor() throws {
+        let name = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let presenter = QuickLogCoordinator()
+        presenter.requestNewSession()
+        presenter.showNewSession = false
+        let record = EndedSessionRecord(state: ActiveSessionState(spotName: "Ocean Beach"), endedAt: Date())
+        ActiveSessionStore.savePendingLog(record, to: defaults)
+        presenter.drainPendingLogFromStore(defaults: defaults)
+        XCTAssertEqual(ActiveSessionStore.loadPendingLog(from: defaults), record)
+        XCTAssertFalse(presenter.showNewSession)
+        XCTAssertThrowsError(try SurfShortcut.review(SessionDraft(), with: presenter))
+        presenter.editorDidDismiss(defaults: defaults)
+        XCTAssertTrue(presenter.showNewSession)
+        XCTAssertNil(ActiveSessionStore.loadPendingLog(from: defaults))
+        presenter.editorDidDismiss(defaults: defaults)
+        XCTAssertEqual(presenter.pendingLog, record)
+    }
+
+    func testLateDraftLookupRetainsOwnershipAndReportsConflictAfterDismissal() throws {
+        let name = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let presenter = QuickLogCoordinator()
+        let draft = BreakHistory.draft(at: TestFixture.spot())
+        XCTAssertTrue(presenter.requestLog(prefill: draft))
+        XCTAssertFalse(presenter.requestLog(prefill: SessionDraft()))
+        XCTAssertEqual(presenter.pendingDraft?.spotName, "Trestles")
+        XCTAssertFalse(presenter.showRetryNotice)
+        presenter.showNewSession = false
+        XCTAssertFalse(presenter.canPresentLookup())
+        presenter.editorDidDismiss(defaults: defaults)
+        XCTAssertTrue(presenter.showRetryNotice)
+        presenter.showRetryNotice = false
+        XCTAssertTrue(presenter.requestLog(prefill: draft))
+        presenter.resetForLibraryChange()
+        XCTAssertNil(presenter.pendingDraft)
+        XCTAssertFalse(presenter.isEditorBusy)
     }
 
     func testPinnedWidgetStartsAtItsBreakOrDeclinesAStalePin() {

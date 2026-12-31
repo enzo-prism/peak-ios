@@ -5,7 +5,9 @@ All notable changes to Peak (iOS) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 3.9 build 3 · Return visits and Apple integration
+## 3.9 build 4 · Return visits and Apple integration
+
+- Keep a completed timer in shared storage through sheet dismissal. If a saved draft or workout lookup finishes during another review, keep the original available and offer a retry.
 
 - Start a log at a recent break from Log. Find Siri phrases for your saved breaks in More → Siri & Shortcuts, and browse History in native monthly sections.
 - Ask Siri to log at a named break, show its history, recall the boards from your last visit, or start your saved plan. Chain a previous session into a new draft in Shortcuts.

@@ -57,7 +57,7 @@ enum SurfShortcut {
     }
 
     static func review(_ draft: SessionDraft, with coordinator: QuickLogCoordinator) throws {
-        guard !coordinator.showNewSession else { throw SurfShortcutError.busy }
+        guard !coordinator.isEditorBusy else { throw SurfShortcutError.busy }
         coordinator.requestLog(prefill: draft)
     }
 }
