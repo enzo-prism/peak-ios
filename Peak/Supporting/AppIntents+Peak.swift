@@ -19,7 +19,7 @@ struct LastSessionIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<SurfSessionEntity?> & ShowsSnippetView {
-        let session = SessionIntentQueries.lastSession(in: PeakIntentStore.sessions())
+        let session = try SessionIntentQueries.lastSession(in: PeakIntentStore.readSessions())
         let dialog = SessionIntentQueries.lastSessionDialog(for: session)
         let entity = session.map(SurfSessionEntity.init(session:))
         return .result(
@@ -37,7 +37,7 @@ private struct LastSessionSnippetView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(entity?.spotName ?? "No sessions yet")
+            Text(entity?.spotName ?? (entity == nil ? "No sessions yet" : "Surf session"))
                 .font(.headline)
             if let entity {
                 Text(SurfSessionEntity.subtitle(
@@ -47,6 +47,10 @@ private struct LastSessionSnippetView: View {
                 ))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+                Link(destination: PeakDeepLink.session(entity.id)) {
+                    Label("Open session", systemImage: "arrow.up.forward.app")
+                }
+                .padding(.top, 6)
             } else {
                 Text("Log a surf to see it here.")
                     .font(.subheadline)
@@ -68,7 +72,7 @@ struct SessionsThisMonthIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<Int> {
-        let sessions = SessionIntentQueries.sessionsThisMonth(in: PeakIntentStore.sessions())
+        let sessions = try SessionIntentQueries.sessionsThisMonth(in: PeakIntentStore.readSessions())
         let dialog = SessionIntentQueries.sessionsThisMonthDialog(count: sessions.count)
         return .result(value: sessions.count, dialog: IntentDialog(stringLiteral: dialog))
     }
@@ -78,7 +82,33 @@ struct SessionsThisMonthIntent: AppIntent {
 /// Phrases stay natural and always name the app, which is what the App Intents
 /// matcher requires.
 struct PeakAppShortcuts: AppShortcutsProvider {
+    static var shortcutTileColor: ShortcutTileColor { .teal }
+
     static var appShortcuts: [AppShortcut] {
+        AppShortcut(
+            intent: LogAtSpotIntent(),
+            phrases: ["Log a surf at \(\.$spot) in \(.applicationName)", "Log at a break in \(.applicationName)"],
+            shortTitle: "Log at a Break",
+            systemImageName: "mappin.and.ellipse"
+        )
+        AppShortcut(
+            intent: LastBoardAtSpotIntent(),
+            phrases: ["What board did I ride at \(\.$spot) in \(.applicationName)", "Last board at a break in \(.applicationName)"],
+            shortTitle: "Last Board",
+            systemImageName: "surfboard"
+        )
+        AppShortcut(
+            intent: ShowBreakHistoryIntent(),
+            phrases: ["Show my surfs at \(\.$spot) in \(.applicationName)", "Show a break in \(.applicationName)"],
+            shortTitle: "Break History",
+            systemImageName: "water.waves"
+        )
+        AppShortcut(
+            intent: StartPlannedSurfIntent(),
+            phrases: ["Start my planned surf in \(.applicationName)"],
+            shortTitle: "Start Planned Surf",
+            systemImageName: "sun.horizon"
+        )
         AppShortcut(
             intent: StartSurfWithSetupIntent(),
             phrases: ["Start a surf with my setup in \(.applicationName)"],
@@ -145,17 +175,30 @@ struct StartSurfWithSetupIntent: AppIntent {
     static let description = IntentDescription("Start at a saved spot with an optional board. Review and rate the session after you finish.")
     static let openAppWhenRun = true
     @Parameter(title: "Spot") var spot: SpotEntity
-    @Parameter(title: "Board") var board: GearEntity?
+    @Parameter(title: "Board", optionsProvider: ActiveBoardOptions()) var board: GearEntity?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Start a surf at \(\.$spot)") { \.$board }
+    }
 
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
         if ActiveSessionStore.loadActive() != nil { return .result(dialog: "A session is already running. Your timer was kept.") }
-        guard let selected = PeakIntentStore.spots().first(where: { SessionIntentQueries.identifier(for: $0) == spot.id }) else {
-            throw CocoaError(.fileReadNoSuchFile)
-        }
+        let selected = try PeakIntentStore.resolve(spot)
         let selectedBoard = board.flatMap { entity in PeakIntentStore.gear().first { SessionIntentQueries.identifier(for: $0) == entity.id && $0.kind == .board && !$0.isArchived } }
-        if board != nil && selectedBoard == nil { throw CocoaError(.fileReadNoSuchFile) }
-        SessionActivityController.start(ActiveSessionState(spotKey: selected.key, spotName: selected.name,
-            gearKeys: selectedBoard.map { [$0.key] }))
+        if board != nil && selectedBoard == nil { throw SurfShortcutError.missingBoard }
+        let state = ActiveSessionState(spotKey: selected.key, spotName: selected.name, gearKeys: selectedBoard.map { [$0.key] })
+        guard SessionActivityController.start(state) else {
+            return .result(dialog: "Check your current surf in Peak before starting another.")
+        }
         return .result(dialog: "Surf timer started. End it when you are out of the water, then review your session in Peak.")
+    }
+}
+
+
+private struct ActiveBoardOptions: DynamicOptionsProvider {
+    @MainActor func results() async throws -> [GearEntity] {
+        PeakIntentStore.gear()
+            .filter { $0.kind == .board && !$0.isArchived }
+            .map(GearEntity.init(gear:))
     }
 }

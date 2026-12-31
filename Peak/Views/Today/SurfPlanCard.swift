@@ -75,6 +75,7 @@ struct SurfPlanCard: View {
                     .padding(Theme.Spacing.l)
                     .glassCard(cornerRadius: Theme.Radius.section, tint: Theme.glassDimTint)
                     .padding(.horizontal)
+                    .padding(.bottom, Theme.Spacing.l)
                 }
             }
         }

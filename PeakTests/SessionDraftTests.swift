@@ -439,11 +439,10 @@ final class SessionDraftTests: XCTestCase {
         XCTAssertEqual(entries.map(\.count), [2, 1])
         XCTAssertEqual(entries.first?.latest, f.latest)
         XCTAssertEqual(entries.first?.earlierTakeaway, f.sessions[2])
-        let first = try XCTUnwrap(entries.first)
-        XCTAssertTrue(first.matches("  PACK "))
-        XCTAssertTrue(first.matches("glassy"))
-        XCTAssertTrue(first.matches("trestles"))
-        XCTAssertFalse(first.matches("Ocean Beach"))
+        XCTAssertEqual(BreakHistory.visits(in: f.sessions, matching: SessionSearch("  PACK ")), [f.sessions[2]])
+        XCTAssertEqual(BreakHistory.visits(in: f.sessions, matching: SessionSearch("glassy")), [f.latest])
+        XCTAssertEqual(BreakHistory.visits(in: f.sessions, matching: SessionSearch("trestles")), [f.latest, f.sessions[2]])
+        XCTAssertEqual(BreakHistory.visits(in: f.sessions, matching: SessionSearch("Ocean Beach")), [f.sessions[1]])
         XCTAssertNil(entries.last?.takeaway)
         f.latest.nextTimeNote = "Earlier on the push"
         let edited = try XCTUnwrap(BreakHistory.entries(in: f.sessions).first)
@@ -452,6 +451,61 @@ final class SessionDraftTests: XCTestCase {
         f.latest.spot = nil
         XCTAssertEqual(BreakHistory.entries(in: f.sessions).last?.latest, f.sessions[2])
         XCTAssertNil(BreakHistory.entries(in: [f.sessions[1]]).first?.takeaway)
+    }
+
+    func testNotebookFindsOlderVisitBehindNewTakeawayWithoutMixingBoards() throws {
+        let f = try QuickLogFixture()
+        let older = f.sessions[2]
+        f.latest.nextTimeNote = "Bring a jacket"
+        older.notes = "Early on the push"
+        older.nextTimeNote = "Watch the inside"
+        XCTAssertEqual(BreakHistory.visits(in: f.sessions, matching: SessionSearch("trestles log push")), [older])
+        XCTAssertEqual(BreakHistory.visits(in: f.sessions, matching: SessionSearch("inside")), [older])
+        XCTAssertTrue(BreakHistory.visits(in: f.sessions, matching: SessionSearch("fish push")).isEmpty)
+        older.spot = nil
+        XCTAssertTrue(BreakHistory.visits(in: f.sessions, matching: SessionSearch("inside")).isEmpty)
+    }
+
+    func testRepeatVisitUsesThatDaysGearAndLeavesPersonalDetailsFresh() throws {
+        let f = try QuickLogFixture()
+        let older = f.sessions[2]
+        older.nextTimeNote = "Inside"
+        older.buddies = f.latest.buddies
+        older.windCondition = .windy
+        older.waveCount = 15
+        older.linkedWorkoutID = UUID().uuidString
+        var draft = try XCTUnwrap(QuickLogDefaults.repeatDraft(from: older))
+        QuickLogDefaults.apply(to: &draft, sessions: f.sessions)
+        XCTAssertEqual(draft.selectedSpot, f.trestles)
+        XCTAssertEqual(draft.selectedGear, [f.log])
+        XCTAssertTrue(draft.isAnchoredToNow)
+        XCTAssertTrue(draft.selectedBuddies.isEmpty)
+        XCTAssertEqual(draft.rating, 0)
+        XCTAssertEqual(draft.durationMinutes, 0)
+        XCTAssertTrue(draft.notes.isEmpty)
+        XCTAssertTrue(draft.mediaItems.isEmpty)
+        XCTAssertNil(draft.windCondition)
+        XCTAssertNil(draft.waveCount)
+        XCTAssertNil(draft.linkedWorkoutID)
+        XCTAssertNil(draft.surfPlan)
+        draft.selectSpot(f.oceanBeach)
+        QuickLogDefaults.spotDidChange(in: &draft, sessions: f.sessions)
+        XCTAssertNil(draft.setupSourceID)
+    }
+
+    func testRepeatOmitsArchivedAndLaterDeclinedGearWithoutFallingBack() throws {
+        let f = try QuickLogFixture()
+        let older = f.sessions[2]
+        older.gear = [f.fish, f.log]
+        f.log.isArchived = true
+        f.latest.wouldRideBoardAgain = false
+        var draft = try XCTUnwrap(QuickLogDefaults.repeatDraft(from: older))
+        QuickLogDefaults.apply(to: &draft, sessions: f.sessions)
+        XCTAssertTrue(draft.selectedGear.isEmpty)
+        XCTAssertEqual(draft.omittedBoardNames, [f.fish.name])
+        XCTAssertEqual(older.gear.count, 2)
+        older.spot = nil
+        XCTAssertNil(QuickLogDefaults.repeatDraft(from: older))
     }
 
     func testLogHereStartsFreshAndUsesChosenBreak() throws {

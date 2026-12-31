@@ -12,6 +12,7 @@ struct PeakWidgetBundle: WidgetBundle {
         // still ships to Peak's iOS 17 deployment target.
         if #available(iOS 18.0, *) {
             StartSessionControl()
+            StartAtBreakControl()
         }
     }
 }

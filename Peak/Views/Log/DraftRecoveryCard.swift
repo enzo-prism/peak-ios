@@ -53,6 +53,7 @@ struct DraftRecoveryCard: View {
                 .padding(Theme.Spacing.l)
                 .glassCard(cornerRadius: Theme.Radius.section, tint: Theme.glassDimTint)
                 .padding(.horizontal)
+                .padding(.bottom, Theme.Spacing.l)
             }
         }
         .task { await load() }

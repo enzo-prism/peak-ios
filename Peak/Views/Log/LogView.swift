@@ -10,18 +10,13 @@ struct LogView: View {
     /// second query does not fault every photo in the logbook.
     @Query(SurfSession.sortedByDateDescending(prefetch: [\.spot]))
     private var allSessions: [SurfSession]
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.scenePhase) private var scenePhase
     /// New-session presentation goes through the shared coordinator so the app
     /// has exactly one presenter (`ContentView`); a second local sheet here
     /// could race a system-initiated request (Live Activity / Control Center)
     /// and silently drop its prefilled draft.
     private var quickLog: QuickLogCoordinator { .shared }
-    @State private var showContent = false
-    /// Mirrors the App-Group record so the hero can swap between "start" and a
-    /// live timer. Re-read on appear and whenever the surfer starts/ends.
-    @State private var activeSession: ActiveSessionState?
+    private var activeSession: ActiveSessionState? { quickLog.activeSession }
     @State private var cachedMemory: OnThisDayMemory?
     @State private var cachedRecapYear: Int?
     @State private var showsNotebook = false
@@ -36,30 +31,36 @@ struct LogView: View {
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        DraftRecoveryCard()
-                        if activeSession != nil { heroCard }
-                        SurfPlanCard()
-                        if let savedID, let saved = allSessions.first(where: { $0.sessionID == savedID }) {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Label("Surf saved", systemImage: "checkmark.circle.fill")
-                                    .font(.headline).foregroundStyle(Theme.kelp)
-                                Button("Anything to remember here next time?") { reflection = saved }
-                                    .frame(minHeight: 44)
-                                    .accessibilityFocused($takeawayFocused)
-                                    .onAppear { takeawayFocused = true }
-                                Button("Done") { self.savedID = nil }
-                                    .frame(minHeight: 44)
+                        // Recovery and plan observers stay mounted when empty.
+                        // Only visible cards add space before the log action.
+                        VStack(alignment: .leading, spacing: 0) {
+                            DraftRecoveryCard()
+                            if activeSession != nil { heroCard.padding(.bottom, Theme.Spacing.l) }
+                            SurfPlanCard()
+                            if let savedID, let saved = allSessions.first(where: { $0.sessionID == savedID }) {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Label("Surf saved", systemImage: "checkmark.circle.fill")
+                                        .font(.headline).foregroundStyle(Theme.kelp)
+                                    Button("Anything to remember here next time?") { reflection = saved }
+                                        .frame(minHeight: 44)
+                                        .accessibilityFocused($takeawayFocused)
+                                        .onAppear { takeawayFocused = true }
+                                    Button("Done") { self.savedID = nil }
+                                        .frame(minHeight: 44)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding()
+                                .glassCard(cornerRadius: Theme.Radius.card, tint: Theme.glassDimTint)
+                                .padding(.horizontal)
+                                .padding(.bottom, Theme.Spacing.l)
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding().glassCard(cornerRadius: Theme.Radius.card, tint: Theme.glassDimTint).padding(.horizontal)
+
+                            // Right under the hero: a surf the Watch already recorded
+                            // is the fastest log Peak can offer, and it goes stale.
+                            UnloggedWorkoutCard(sessions: allSessions)
+
+                            if activeSession == nil { heroCard }
                         }
-
-
-                        // Right under the hero: a surf the Watch already recorded
-                        // is the fastest log Peak can offer, and it goes stale.
-                        UnloggedWorkoutCard(sessions: allSessions)
-
-                        if activeSession == nil { heroCard }
                         if savedID == nil { BreakNotebookCard(sessions: allSessions) }
                         if !sessions.isEmpty {
                             GlassContainer(spacing: 12) {
@@ -107,9 +108,6 @@ struct LogView: View {
                     }
                     .padding(.vertical)
                     .readableContentWidth()
-                    .opacity(showContent || reduceMotion ? 1 : 0)
-                    .offset(y: showContent || reduceMotion ? 0 : 12)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.6), value: showContent)
                 }
                 .accessibilityIdentifier("log.scroll")
             }
@@ -117,6 +115,14 @@ struct LogView: View {
             .navigationTitle("Log")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink {
+                        SiriShortcutsView()
+                    } label: {
+                        Label("Siri & Shortcuts", systemImage: "waveform")
+                    }
+                    .accessibilityIdentifier("log.shortcuts")
+                }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button {
                         quickLog.requestNewSession()
@@ -139,12 +145,7 @@ struct LogView: View {
             }
         }
         .onAppear {
-            showContent = true
-            activeSession = ActiveSessionStore.loadActive()
             refreshMemories()
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { activeSession = ActiveSessionStore.loadActive() }
         }
         .onChange(of: allSessions) { _, _ in
             refreshMemories()
@@ -199,7 +200,7 @@ struct LogView: View {
     }
 
     private var heroCard: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 12) {
             if activeSession != nil { sessionTimerControl }
             Button {
                 quickLog.requestNewSession()
@@ -233,7 +234,42 @@ struct LogView: View {
             .buttonStyle(PressFeedbackButtonStyle())
             .accessibilityLabel("Log a finished surf")
             .accessibilityIdentifier("log.hero.cta")
-            if activeSession == nil { sessionTimerControl }
+            if activeSession == nil {
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+                let recent = BreakHistory.entries(in: sessions)
+                GlassContainer(spacing: 10) {
+                    layout {
+                        sessionTimerControl
+                        if !recent.isEmpty {
+                            Menu {
+                                Section("Recent breaks") {
+                                    ForEach(recent) { entry in
+                                        Button(entry.spot.name) {
+                                            quickLog.requestLog(prefill: BreakHistory.draft(at: entry.spot))
+                                        }
+                                    }
+                                }
+                                Button {
+                                    showsNotebook = true
+                                } label: {
+                                    Label("All visited breaks", systemImage: "book")
+                                }
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Label("Log at", systemImage: "mappin.and.ellipse")
+                                    Image(systemName: "chevron.down").font(.caption.bold())
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 32)
+                            }
+                            .glassButtonStyle()
+                            .accessibilityLabel("Log at a recent break")
+                            .accessibilityIdentifier("log.recentBreaks")
+                        }
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .controlSize(.large)
+                }
+            }
         }
         .padding(.horizontal)
     }
@@ -246,9 +282,9 @@ struct LogView: View {
         if let activeSession {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
-                    Image(systemName: "record.circle")
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.textSecondary)
+                    Image(systemName: "water.waves")
+                        .font(.title2)
+                        .foregroundStyle(Theme.kelp)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(activeSession.spotName ?? "Session in progress")
                             .font(.subheadline.weight(.semibold))
@@ -275,12 +311,10 @@ struct LogView: View {
                 startSession()
             } label: {
                 Label("Start a timer", systemImage: "timer")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .frame(maxWidth: .infinity, minHeight: 32)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(Theme.kelp)
+            .glassButtonStyle(prominent: true)
             .accessibilityIdentifier("log.hero.start")
         }
     }
@@ -291,11 +325,11 @@ struct LogView: View {
     private func elapsedLabel(since startDate: Date) -> some View {
         if TestingDefaults.isUITest {
             Text("In progress")
-                .font(.caption.monospacedDigit())
+                .font(.title2.monospacedDigit())
                 .foregroundStyle(Theme.textSecondary)
         } else {
-            Text(timerInterval: startDate...Date.distantFuture, countsDown: false)
-                .font(.caption.monospacedDigit())
+            Text(timerInterval: min(startDate, .now)...Date.distantFuture, countsDown: false)
+                .font(.title.monospacedDigit().weight(.medium))
                 .foregroundStyle(Theme.textSecondary)
                 .accessibilityLabel("Session running")
         }
@@ -311,21 +345,13 @@ struct LogView: View {
             startDate: Date()
         )
         SessionActivityController.start(state)
-        activeSession = state
+        quickLog.drainPendingLogFromStore()
     }
 
     private func endSession() {
-        let record = SessionActivityController.end()
-        activeSession = nil
-        if let record {
-            QuickLogCoordinator.shared.requestLog(for: record)
-        }
+        SessionActivityController.end()
+        quickLog.drainPendingLogFromStore()
     }
-
-    // The mark ships in two forms — a foam mark for dark tiles and an ink mark
-    // (LogoMarkLight) for light tiles — so the badge stays legible and on-brand
-    // in both color schemes instead of a fixed near-black tile on white paper.
-
 }
 
 #Preview {

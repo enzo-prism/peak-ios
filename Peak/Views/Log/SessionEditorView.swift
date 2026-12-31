@@ -207,7 +207,11 @@ struct SessionEditorView: View {
                         }
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        if !typeSize.isAccessibilitySize { saveButton }
+                        if !typeSize.isAccessibilitySize {
+                            saveButton
+                                .glassButtonStyle(prominent: true)
+                                .tint(Theme.accent)
+                        }
                     }
                 }
         }
@@ -345,7 +349,7 @@ struct SessionEditorView: View {
 
     private var saveButton: some View {
         Button("Save") { saveSession() }
-            .font(.body)
+            .font(.body.weight(.semibold))
             .disabled(!canSaveSession || isTransferringMedia)
             .accessibilityHint(canSaveSession ? "" : "Enter or pick a spot to enable saving")
     }
@@ -733,7 +737,13 @@ struct SessionEditorView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("session.editor.boardFeedback")
             }
-            if draft.gearIsSuggested, !draft.selectedGear.isEmpty {
+            if draft.gearIsSuggested, let id = draft.setupSourceID,
+               let source = sessions.first(where: { $0.persistentModelID == id }) {
+                Text("From your \(source.date.formatted(date: .abbreviated, time: .omitted)) surf. Archived gear stays out.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.textMuted)
+                    .accessibilityIdentifier("session.editor.repeatedSetup")
+            } else if draft.gearIsSuggested, !draft.selectedGear.isEmpty {
                 Text("Suggested from your last setup here.")
                     .font(.caption)
                     .foregroundStyle(Theme.textMuted)

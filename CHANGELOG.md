@@ -5,9 +5,18 @@ All notable changes to Peak (iOS) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased · Return visits
+## 3.9 build 3 · Return visits and Apple integration
 
-- Find a break from Log, search recent notes, open a dated surf or start a fresh log there. An older next-time note keeps its original date and setup.
+- Start a log at a recent break from Log. Find Siri phrases for your saved breaks in More → Siri & Shortcuts, and browse History in native monthly sections.
+- Ask Siri to log at a named break, show its history, recall the boards from your last visit, or start your saved plan. Chain a previous session into a new draft in Shortcuts.
+- Pin a frequent break in Control Center on iOS 18 or later. The Last Session widget now starts at its own pinned break and offers End & Review while timing.
+- Reach the timer from other tabs on iOS 26.1 or later. An ended timer waits until an existing new log closes. Spotlight activity suggestions return to the original detail and system searches clear unrelated filters.
+
+- Log opens without a layout animation. Empty draft and plan sections no longer push the log button down.
+- Search across visits in By break and History. Combine parts of a break, gear, buddy and notes to find a single surf. Results show the matching note even when a different takeaway is saved.
+- Filter History by observed wave size, wind, tide, board feedback and next-time notes. Review the session count while adjusting filters.
+- Open a past surf and choose Log with this setup to review a fresh entry. Archived gear and boards declined at that break stay out. Each visit keeps its own conditions, rating, buddies, notes and media.
+- Find a break from Log, open a dated surf or start a fresh log there. An older next-time note keeps its original date and setup.
 - New logs use gear from the chosen break. Answering No leaves that board out of automatic suggestions here and new plans until a later Yes. Manual choices remain available.
 - Compare Boards shows the latest answer separately from ratings and groups board histories in one pass.
 - Reopening a draft or saved plan preserves empty choices. Auto-fill ignores a late result when the break, pin, time, duration or wind has changed.

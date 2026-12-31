@@ -2,19 +2,30 @@ import SwiftData
 import SwiftUI
 
 struct BreakNotebookView: View {
-    @Query(SurfSession.sortedByDateDescending(prefetch: [\.spot]))
-    private var sessions: [SurfSession]
+    @State private var search = ""
+    @State private var appliedSearch = ""
 
     var body: some View {
-        NotebookResults(entries: BreakHistory.entries(in: sessions))
+        NotebookResults(appliedSearch: appliedSearch)
             .navigationTitle("By break")
             .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always),
+                        prompt: "Break, notes, gear or buddy")
+            .scrollDismissesKeyboard(.interactively)
+            .task(id: search) {
+                if search.trimmedNonEmpty != nil {
+                    do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
+                }
+                appliedSearch = search
+            }
     }
 }
 
+// Keep typing outside the query view so only a settled search scans the log.
 private struct NotebookResults: View {
-    let entries: [BreakHistory]
-    @State private var search = ""
+    let appliedSearch: String
+    @Query(SurfSession.sortedByDateDescending(prefetch: [\.spot, \.gear, \.buddies]))
+    private var sessions: [SurfSession]
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var titleLayout: AnyLayout {
@@ -24,10 +35,37 @@ private struct NotebookResults: View {
     }
 
     var body: some View {
-        let matches = entries.filter { $0.matches(search) }
+        let query = SessionSearch(appliedSearch)
+        let entries = query.isEmpty ? BreakHistory.entries(in: sessions) : []
+        let matches = query.isEmpty ? [] : BreakHistory.visits(in: sessions, matching: query)
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Theme.Spacing.l) {
-                ForEach(matches) { history in
+                if !matches.isEmpty {
+                    Text(matches.count == 1 ? "1 matching visit" : "\(matches.count) matching visits")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.kelp)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                ForEach(matches) { session in
+                    if let spot = session.spot {
+                        VStack(spacing: Theme.Spacing.s) {
+                            NavigationLink {
+                                SessionDetailView(session: session)
+                            } label: {
+                                SessionRowView(session: session, search: query)
+                            }
+                            .buttonStyle(PressFeedbackButtonStyle())
+                            .accessibilityHint("Opens this visit")
+                            if session.gear.contains(where: { !$0.isArchived }) {
+                                RepeatSetupButton(session: session)
+                                    .accessibilityIdentifier("break.log.\(spot.key)")
+                            } else {
+                                LogHereButton(spot: spot)
+                            }
+                        }
+                    }
+                }
+                ForEach(entries) { history in
                     VStack(alignment: .leading, spacing: 10) {
                         NavigationLink {
                             SpotDetailView(spot: history.spot)
@@ -64,13 +102,11 @@ private struct NotebookResults: View {
             .readableContentWidth()
         }
         .accessibilityIdentifier("break.scroll")
-        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always),
-                    prompt: "Break or recent note")
         .background(Theme.background)
         .overlay {
-            if matches.isEmpty {
-                if search.trimmedNonEmpty != nil {
-                    ContentUnavailableView.search(text: search)
+            if entries.isEmpty && matches.isEmpty {
+                if !query.isEmpty {
+                    ContentUnavailableView.search(text: appliedSearch)
                 } else {
                     ContentUnavailableView("No visits yet", systemImage: "water.waves")
                 }
@@ -124,5 +160,27 @@ struct LogHereButton: View {
         .accessibilityLabel("Log at \(spot.name)")
         .accessibilityHint("Opens a new session for review")
         .accessibilityIdentifier("break.log.\(spot.key)")
+    }
+}
+
+/// A search hit refers to a specific day. The grouped notebook card instead
+/// uses LogHereButton, which suggests the latest setup for the whole break.
+struct RepeatSetupButton: View {
+    let session: SurfSession
+
+    var body: some View {
+        Button {
+            if let draft = QuickLogDefaults.repeatDraft(from: session) {
+                QuickLogCoordinator.shared.requestLog(prefill: draft)
+            }
+        } label: {
+            Label("Log with this setup", systemImage: "arrow.clockwise")
+                .font(.headline)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityValue("\(session.spot?.name ?? "Surf"), \(session.date.formatted(date: .abbreviated, time: .shortened))")
+        .accessibilityHint("Starts a new surf with eligible gear from this visit. Review before saving.")
     }
 }

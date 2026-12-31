@@ -32,6 +32,70 @@ final class PeakEcosystemUITests: XCTestCase {
         app.launch()
     }
 
+    func testSiriExamplesOpenASavedBreakForReview() {
+        launchApp()
+        tapTab(named: "More")
+        let link = app.buttons["more.shortcuts"]
+        XCTAssertTrue(link.waitForExistence(timeout: 8))
+        link.tap()
+        let board = app.buttons["shortcuts.board"]
+        XCTAssertTrue(board.waitForExistence(timeout: 8))
+        board.tap()
+        let answer = app.alerts["Last board"]
+        XCTAssertTrue(answer.waitForExistence(timeout: 8))
+        XCTAssertTrue(answer.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Ocean Beach")).firstMatch.exists)
+        answer.buttons["OK"].tap()
+        app.buttons["shortcuts.history"].tap()
+        XCTAssertTrue(app.navigationBars["History"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Ocean Beach"].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.staticTexts["Trestles"].exists)
+        tapTab(named: "More")
+        let button = app.buttons["shortcuts.log"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 8))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Siri & Shortcuts"
+        shot.lifetime = .keepAlways
+        add(shot)
+        button.tap()
+        let spot = app.textFields["session.editor.spot"]
+        XCTAssertTrue(spot.waitForExistence(timeout: 8))
+        XCTAssertEqual(spot.value as? String, "Ocean Beach")
+        XCTAssertTrue(app.buttons["Save"].isEnabled)
+    }
+
+    func testLogAtRecentBreakUsesSelectedSpot() {
+        launchApp()
+        let menu = app.buttons["log.recentBreaks"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 8))
+        menu.tap()
+        let trestles = app.buttons["Trestles"].firstMatch
+        XCTAssertTrue(trestles.waitForExistence(timeout: 8))
+        trestles.tap()
+        let spot = app.textFields["session.editor.spot"]
+        XCTAssertTrue(spot.waitForExistence(timeout: 8))
+        XCTAssertEqual(spot.value as? String, "Trestles")
+    }
+
+    func testTimerAccessoryEndsFromHistoryAndReviewsOriginalSpot() throws {
+        guard #available(iOS 26.1, *) else { throw XCTSkip("Tab accessories require iOS 26.1") }
+        launchApp()
+        let start = app.buttons["Start a timer"]
+        XCTAssertTrue(start.waitForExistence(timeout: 8))
+        start.tap()
+        XCTAssertTrue(app.buttons["log.hero.end"].waitForExistence(timeout: 8))
+        tapTab(named: "History")
+        let end = app.buttons["surfTimer.end"]
+        XCTAssertTrue(end.waitForExistence(timeout: 8))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "History with timer"
+        shot.lifetime = .keepAlways
+        add(shot)
+        end.tap()
+        let spot = app.textFields["session.editor.spot"]
+        XCTAssertTrue(spot.waitForExistence(timeout: 8))
+        XCTAssertEqual(spot.value as? String, "San Onofre State Beach - Old Man's")
+    }
+
     /// The headline flow: paddle out, get out, and land in an editor that
     /// already knows when you started, how long you were in, and where.
     func testStartSessionThenEndOpensPrefilledEditor() {
@@ -298,7 +362,9 @@ final class PeakProductionNavigationUITests: XCTestCase {
 
     override func tearDown() {
         if let app {
-            let attachment = XCTAttachment(screenshot: app.screenshot())
+            // A rotated app-window screenshot can clip the detail pane to
+            // portrait bounds. Capture the full simulator display instead.
+            let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             attachment.name = name
             attachment.lifetime = .keepAlways
             add(attachment)

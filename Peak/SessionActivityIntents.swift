@@ -27,7 +27,9 @@ nonisolated struct StartSessionIntent: LiveActivityIntent {
             spotName: snapshot.lastSessionSpot,
             startDate: Date()
         )
-        SessionActivityController.start(state)
+        guard SessionActivityController.start(state) else {
+            return .result(dialog: "Open Peak to review your last surf before starting a new timer.")
+        }
         return .result(dialog: IntentDialog(stringLiteral: Self.startedDialog(spotName: state.spotName)))
     }
 
@@ -52,9 +54,11 @@ nonisolated struct EndSessionIntent: AppIntent {
     )
     static let openAppWhenRun = true
 
-    func perform() async throws -> some IntentResult {
-        SessionActivityController.end()
-        return .result()
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard SessionActivityController.end() != nil else {
+            return .result(dialog: "There’s no surf timer running.")
+        }
+        return .result(dialog: "Timer ended. Review your surf in Peak.")
     }
 }
 
@@ -67,7 +71,37 @@ nonisolated struct StartPlannedSurfIntent: LiveActivityIntent {
         guard let plan = PeakWidgetStore.read().planGlance, plan.isUsable(at: Date()) else {
             return .result(dialog: "Open Peak and check conditions to refresh your plan.")
         }
-        SessionActivityController.start(ActiveSessionState(spotKey: plan.spotKey, spotName: plan.spotName, gearKeys: plan.gearKeys, plannedSetup: plan))
+        let state = ActiveSessionState(spotKey: plan.spotKey, spotName: plan.spotName, gearKeys: plan.gearKeys, plannedSetup: plan)
+        guard SessionActivityController.start(state) else {
+            return .result(dialog: "Open Peak to review your last surf before starting a new timer.")
+        }
         return .result(dialog: "Surf timer started with your planned setup. End it when you are out of the water.")
+    }
+}
+
+/// Internal widget action. The pinned key is resolved against the current
+/// shared snapshot, never the overall last session or a stale display name.
+struct StartPinnedSurfIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Start at Pinned Break"
+    static let isDiscoverable = false
+    static let openAppWhenRun = false
+    @Parameter(title: "Pinned break") var spotKey: String
+
+    init() {}
+    init(spotKey: String) { self.spotKey = spotKey }
+
+    static func state(for key: String, in snapshot: PeakWidgetSnapshot) -> ActiveSessionState? {
+        guard let pin = snapshot.spotGlances?.first(where: { $0.key == key }) else { return nil }
+        return ActiveSessionState(spotKey: key, spotName: pin.name)
+    }
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard let state = Self.state(for: spotKey, in: PeakWidgetStore.read()) else {
+            return .result(dialog: "Edit the control or widget to choose a frequent break.")
+        }
+        guard SessionActivityController.start(state) else {
+            return .result(dialog: "Check your current surf in Peak before starting another.")
+        }
+        return .result(dialog: IntentDialog(stringLiteral: StartSessionIntent.startedDialog(spotName: state.spotName)))
     }
 }

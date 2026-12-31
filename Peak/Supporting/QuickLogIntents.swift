@@ -10,6 +10,7 @@ import SwiftUI
 final class QuickLogCoordinator {
     static let shared = QuickLogCoordinator()
 
+    private(set) var activeSession: ActiveSessionState?
     var showNewSession = false
     /// Set when a just-ended session should open the editor prefilled. Consumed
     /// by `ContentView` when it builds the sheet.
@@ -19,6 +20,7 @@ final class QuickLogCoordinator {
     var pendingDraft: SessionDraft?
 
     func requestNewSession() {
+        guard !showNewSession else { return }
         pendingLog = nil
         pendingDraft = nil
         showNewSession = true
@@ -34,6 +36,7 @@ final class QuickLogCoordinator {
     /// Opens the editor on a draft built elsewhere, for the surfer to review,
     /// rate and save. Nothing is written until they do.
     func requestLog(prefill draft: SessionDraft) {
+        guard !showNewSession else { return }
         pendingLog = nil
         pendingDraft = draft
         showNewSession = true
@@ -41,8 +44,9 @@ final class QuickLogCoordinator {
 
     /// Picks up a session ended outside the app — via the Live Activity's End
     /// button or an End Session shortcut — the next time Peak is frontmost.
-    func drainPendingLogFromStore() {
-        guard !showNewSession, let record = ActiveSessionStore.takePendingLog() else { return }
+    func drainPendingLogFromStore(defaults: UserDefaults = ActiveSessionStore.sharedDefaults) {
+        activeSession = ActiveSessionStore.loadActive(from: defaults)
+        guard !showNewSession, let record = ActiveSessionStore.takePendingLog(from: defaults) else { return }
         requestLog(for: record)
     }
 }
@@ -56,6 +60,7 @@ struct LogSessionIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        guard !QuickLogCoordinator.shared.showNewSession else { throw SurfShortcutError.busy }
         QuickLogCoordinator.shared.requestNewSession()
         return .result()
     }

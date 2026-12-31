@@ -83,7 +83,8 @@ private struct SpotDetailLoadedView: View {
         .navigationTitle("Spot")
         .navigationBarTitleDisplayMode(.inline)
         .libraryNavigationSubtitle(spot.locationName?.trimmedNonEmpty ?? "Surf break")
-        .userActivity("com.designprism.peak.viewingSpot") { activity in
+        .userActivity(PeakViewingActivity.spot.rawValue) { activity in
+            PeakViewingActivity.attach(SessionIntentQueries.identifier(for: spot), to: activity)
             activity.title = spot.name
             activity.isEligibleForSearch = true
             activity.isEligibleForPrediction = true

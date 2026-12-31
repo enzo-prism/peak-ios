@@ -272,11 +272,25 @@ struct LastSessionWidgetView: View {
     }
 
     private var startSessionButton: some View {
-        Button(intent: StartSessionIntent()) {
-            Label("Start Session", systemImage: "play.fill")
-                .font(.caption.weight(.semibold))
-                .labelStyle(.titleAndIcon)
+        Group {
+            if ActiveSessionStore.loadActive() != nil {
+                Button(intent: EndSessionIntent()) {
+                    Label("End & Review", systemImage: "stop.fill")
+                }
+                .accessibilityLabel("End current surf and review in Peak")
+            } else if let key = configuredSpotKey {
+                Button(intent: StartPinnedSurfIntent(spotKey: key)) {
+                    Label("Start Here", systemImage: "play.fill")
+                }
+                .accessibilityLabel("Start a surf at \(displayed?.spot ?? key)")
+            } else {
+                Button(intent: StartSessionIntent()) {
+                    Label("Start Session", systemImage: "play.fill")
+                }
+            }
         }
+        .font(.caption.weight(.semibold))
+        .labelStyle(.titleAndIcon)
         .buttonStyle(.bordered)
     }
 
@@ -286,12 +300,12 @@ struct LastSessionWidgetView: View {
                 Image(systemName: "figure.surfing")
                     .font(.title2)
                     .foregroundStyle(PeakWidgetStyle.muted)
-                Text("Log your first surf")
+                Text(configuredSpotKey == nil ? "Log your first surf" : "Edit this widget to choose a break")
                     .font(.subheadline.weight(.semibold))
             }
             .accessibilityElement(children: .combine)
 
-            if showsStartSessionButton {
+            if showsStartSessionButton && configuredSpotKey == nil {
                 Spacer(minLength: 0)
                 startSessionButton
             }

@@ -75,8 +75,26 @@ struct HistoryFilters: Equatable {
     var minimumRating: Int = 0
     var dateRange: DateRange = .allTime
 
+    struct SurfCriteria: Equatable {
+        var size: WaveHeight?
+        var wind: WindCondition?
+        var tide: TideTrend?
+        var rideAgain: Bool?
+        var hasTakeaway = false
+
+        func matches(_ session: SurfSession) -> Bool {
+            if let size, session.observedWaveHeight != size { return false }
+            if let wind, session.windCondition != wind { return false }
+            if let tide, session.tideTrend != tide.rawValue { return false }
+            if let rideAgain, session.wouldRideBoardAgain != rideAgain { return false }
+            return !hasTakeaway || session.nextTimeNote?.trimmedNonEmpty != nil
+        }
+    }
+
+    var surf = SurfCriteria()
+
     var isActive: Bool {
-        !spots.isEmpty || !gear.isEmpty || !buddies.isEmpty || minimumRating > 0 || dateRange != .allTime
+        !spots.isEmpty || !gear.isEmpty || !buddies.isEmpty || minimumRating > 0 || dateRange != .allTime || surf != SurfCriteria()
     }
 
     // MARK: - Pure filter pipeline
@@ -88,8 +106,8 @@ struct HistoryFilters: Equatable {
         now: Date = Date(),
         calendar: Calendar = .current
     ) -> [SurfSession] {
-        let query = HistoryFilters.foldedQuery(from: searchText)
-        return sessions.filter { matches(session: $0, foldedQuery: query, now: now, calendar: calendar) }
+        let query = SessionSearch(searchText)
+        return sessions.filter { matches(session: $0, query: query, now: now, calendar: calendar) }
     }
 
     func matches(
@@ -100,13 +118,13 @@ struct HistoryFilters: Equatable {
     ) -> Bool {
         matches(
             session: session,
-            foldedQuery: HistoryFilters.foldedQuery(from: searchText),
+            query: SessionSearch(searchText),
             now: now,
             calendar: calendar
         )
     }
 
-    private func matches(session: SurfSession, foldedQuery: String, now: Date, calendar: Calendar) -> Bool {
+    private func matches(session: SurfSession, query: SessionSearch, now: Date, calendar: Calendar) -> Bool {
         if !spots.isEmpty {
             guard let spotID = session.spot?.persistentModelID,
                   spots.contains(where: { $0.persistentModelID == spotID }) else {
@@ -133,42 +151,13 @@ struct HistoryFilters: Equatable {
         if !dateRange.contains(session.date, now: now, calendar: calendar) {
             return false
         }
-        return HistoryFilters.sessionMatches(session, foldedQuery: foldedQuery)
-    }
-
-    // MARK: - Search matching
-
-    /// Case-, diacritic-, and width-insensitive query form (see `String.searchFolded`).
-    static func foldedQuery(from raw: String) -> String {
-        raw.searchFolded.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    /// Matches spot name, spot location, notes, buddy names, and gear names.
-    static func sessionMatches(_ session: SurfSession, foldedQuery: String) -> Bool {
-        guard !foldedQuery.isEmpty else { return true }
-        if let spot = session.spot {
-            if spot.name.searchFolded.contains(foldedQuery) {
-                return true
-            }
-            if let location = spot.locationName, location.searchFolded.contains(foldedQuery) {
-                return true
-            }
-        }
-        if session.notes.searchFolded.contains(foldedQuery) || session.nextTimeNote?.searchFolded.contains(foldedQuery) == true {
-            return true
-        }
-        if session.buddies.contains(where: { $0.name.searchFolded.contains(foldedQuery) }) {
-            return true
-        }
-        if session.gear.contains(where: { $0.name.searchFolded.contains(foldedQuery) }) {
-            return true
-        }
-        return false
+        return surf.matches(session) && query.matches(session)
     }
 
     // MARK: - Mutation
 
     mutating func clear() {
+        surf = SurfCriteria()
         spots.removeAll()
         gear.removeAll()
         buddies.removeAll()
@@ -236,6 +225,7 @@ struct HistoryFilterSnapshot {
     let buddies: Set<PersistentIdentifier>
     let minimumRating: Int
     let dateRange: HistoryFilters.DateRange
+    let surf: HistoryFilters.SurfCriteria
 
     init(_ filters: HistoryFilters = HistoryFilters()) {
         spots = Set(filters.spots.map(\.persistentModelID))
@@ -243,12 +233,14 @@ struct HistoryFilterSnapshot {
         buddies = Set(filters.buddies.map(\.persistentModelID))
         minimumRating = filters.minimumRating
         dateRange = filters.dateRange
+        surf = filters.surf
     }
 
     func restore(in context: ModelContext) throws -> HistoryFilters {
         var filters = HistoryFilters()
         filters.minimumRating = minimumRating
         filters.dateRange = dateRange
+        filters.surf = surf
         if !spots.isEmpty {
             filters.spots = Set(try context.fetch(FetchDescriptor<Spot>()).filter { spots.contains($0.persistentModelID) })
         }

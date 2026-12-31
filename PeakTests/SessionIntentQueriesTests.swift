@@ -1,4 +1,6 @@
 import XCTest
+import SwiftData
+import AppIntents
 
 @testable import Peak
 
@@ -451,5 +453,141 @@ final class SpotlightReconciliationTests: XCTestCase {
         await latest.value
         XCTAssertEqual(indexed, ["renamed-spot", "renamed-gear"])
         XCTAssertEqual(history, [["old-spot", "old-gear"], ["renamed-spot", "renamed-gear"]])
+    }
+}
+
+@MainActor
+final class SurfShortcutTests: XCTestCase {
+    func testBoardAnswerUsesLastVisitEvenWhenNoBoardWasLogged() {
+        let spot = TestFixture.spot()
+        let earlier = TestFixture.session(date: .distantPast, spot: spot, gear: [TestFixture.gear()])
+        let latest = TestFixture.session(spot: spot, gear: [TestFixture.gear(kind: .wetsuit)])
+        let answer = SurfShortcut.lastBoard(at: spot, in: [earlier, latest])
+        XCTAssertTrue(answer.boards.isEmpty)
+        XCTAssertEqual(answer.date, latest.date)
+        XCTAssertTrue(answer.dialog.contains("didn’t log a board"))
+    }
+
+    func testBoardAnswerIncludesArchivedHistoryAndExcludesOtherSpotsAndFutureDates() {
+        let spot = TestFixture.spot()
+        let archived = TestFixture.gear(name: "Egg", isArchived: true)
+        let board = TestFixture.gear(name: "Fish")
+        let surf = TestFixture.session(spot: spot, gear: [board, archived], notes: "Private note")
+        let other = TestFixture.session(date: .now, spot: TestFixture.spot(name: "Another"))
+        let future = TestFixture.session(date: .distantFuture, spot: spot)
+        let answer = SurfShortcut.lastBoard(at: spot, in: [other, surf, future])
+        XCTAssertEqual(answer.boards.map(\.name), ["Egg", "Fish"])
+        XCTAssertEqual(answer.date, surf.date)
+        XCTAssertFalse(answer.dialog.contains(surf.notes))
+    }
+
+    func testBoardIntentReturnsGearFromTheSavedVisitAndDetectsDeletion() async throws {
+        let previous = try XCTUnwrap(PeakIntentStore.container)
+        defer { PeakIntentStore.register(previous) }
+        let container = try TestModelContainer.make()
+        let context = container.mainContext
+        PeakIntentStore.register(container)
+        let spot = TestFixture.spot()
+        let board = TestFixture.gear()
+        let surf = TestFixture.session(spot: spot, gear: [board])
+        context.insert(surf)
+        try context.save()
+
+        let intent = LastBoardAtSpotIntent()
+        intent.spot = SpotEntity(spot: spot)
+        let result = try await intent.perform()
+        XCTAssertEqual(result.value?.map(\.id), [board.key])
+
+        context.delete(spot)
+        try context.save()
+        do {
+            _ = try await intent.perform()
+            XCTFail("A stale Shortcuts parameter must be resolved again")
+        } catch SurfShortcutError.missingSpot {}
+    }
+
+    func testUnvisitedBreakHasNoFabricatedDate() {
+        let answer = SurfShortcut.lastBoard(at: TestFixture.spot(), in: [])
+        XCTAssertNil(answer.date)
+        XCTAssertTrue(answer.boards.isEmpty)
+    }
+
+    func testDeletedSpotDoesNotFallBackToAnotherBreak() throws {
+        let spot = TestFixture.spot()
+        XCTAssertThrowsError(try SurfShortcut.spot(id: "gone", in: [spot]))
+        XCTAssertTrue(try SurfShortcut.spot(id: spot.key, in: [spot]) === spot)
+    }
+
+    func testShortcutCannotOverwriteAnOpenLog() throws {
+        let presenter = QuickLogCoordinator()
+        let draft = BreakHistory.draft(at: TestFixture.spot())
+        try SurfShortcut.review(draft, with: presenter)
+        XCTAssertThrowsError(try SurfShortcut.review(SessionDraft(), with: presenter))
+        XCTAssertEqual(presenter.pendingDraft?.spotName, "Trestles")
+    }
+
+    func testEndedTimerWaitsForDraftAndOpensOnlyOnce() throws {
+        let name = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let presenter = QuickLogCoordinator()
+        let state = ActiveSessionState(spotName: "Ocean Beach")
+        ActiveSessionStore.saveActive(state, to: defaults)
+        presenter.drainPendingLogFromStore(defaults: defaults)
+        XCTAssertEqual(presenter.activeSession, state)
+        presenter.requestLog(prefill: BreakHistory.draft(at: TestFixture.spot()))
+        let ended = try XCTUnwrap(ActiveSessionStore.endActive(at: Date(), in: defaults))
+        presenter.drainPendingLogFromStore(defaults: defaults)
+        XCTAssertNil(presenter.activeSession)
+        XCTAssertEqual(presenter.pendingDraft?.spotName, "Trestles")
+        XCTAssertEqual(ActiveSessionStore.loadPendingLog(from: defaults), ended)
+        XCTAssertFalse(SessionActivityController.start(state, defaults: defaults))
+        presenter.showNewSession = false
+        presenter.drainPendingLogFromStore(defaults: defaults)
+        XCTAssertTrue(presenter.showNewSession)
+        XCTAssertEqual(presenter.pendingLog, ended)
+        XCTAssertNil(presenter.pendingDraft)
+        presenter.showNewSession = false
+        presenter.drainPendingLogFromStore(defaults: defaults)
+        XCTAssertFalse(presenter.showNewSession)
+    }
+
+    func testPinnedWidgetStartsAtItsBreakOrDeclinesAStalePin() {
+        var snapshot = PeakWidgetSnapshot.empty
+        snapshot.lastSessionSpotKey = "elsewhere"
+        snapshot.spotGlances = [PeakSpotGlance(key: "pin", name: "Ocean Beach", sessionCount: 2)]
+        let state = StartPinnedSurfIntent.state(for: "pin", in: snapshot)
+        XCTAssertEqual(state?.spotKey, "pin")
+        XCTAssertEqual(state?.spotName, "Ocean Beach")
+        XCTAssertNil(StartPinnedSurfIntent.state(for: "removed", in: snapshot))
+    }
+
+    func testSpotlightContinuationRestoresOnlyTheAssociatedDetail() {
+        let activity = NSUserActivity(activityType: PeakViewingActivity.gear.rawValue)
+        XCTAssertNil(PeakViewingActivity.destination(for: activity))
+        PeakViewingActivity.attach("board|6’2 fish", to: activity)
+        XCTAssertEqual(PeakViewingActivity.destination(for: activity), .gear(id: "board|6’2 fish"))
+        let unknown = NSUserActivity(activityType: "another-app")
+        PeakViewingActivity.attach("peak://new-session", to: unknown)
+        XCTAssertNil(PeakViewingActivity.destination(for: unknown))
+    }
+
+    func testSystemSearchAndSpotHistorySupersedePendingNavigation() {
+        let router = PeakNavigationCoordinator.shared
+        let tab = router.selectedTab
+        defer { router.clearLibraryNavigation(); router.selectedTab = tab }
+        var filters = HistoryFilters()
+        filters.spots = [TestFixture.spot()]
+        router.showHistory(filters: filters)
+        router.handle(.session(id: "pending"))
+        router.handle(.search(query: "Fish"))
+        XCTAssertNil(router.pendingSessionID)
+        XCTAssertNil(router.historyFilterRequest)
+        XCTAssertTrue(router.historyFilters.spots.isEmpty)
+        XCTAssertEqual(router.historySearchText, "Fish")
+        router.showHistory(filters: filters)
+        XCTAssertNil(router.pendingSearchQuery)
+        XCTAssertEqual(router.historyFilters.spots.count, 1)
+        XCTAssertEqual(router.historySearchText, "")
     }
 }
