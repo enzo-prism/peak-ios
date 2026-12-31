@@ -603,8 +603,15 @@ final class SurfShortcutTests: XCTestCase {
         presenter.showNewSession = false
         presenter.editorDidDismiss(defaults: defaults)
         XCTAssertNil(ActiveSessionStore.loadPendingLog(from: defaults))
-        presenter.showRetryNotice = false
         XCTAssertTrue(presenter.requestLog(prefill: draft))
+        XCTAssertFalse(presenter.canPresentLookup())
+        presenter.showNewSession = false
+        presenter.editorDidDismiss(defaults: defaults)
+        XCTAssertTrue(presenter.showRetryNotice)
+        XCTAssertTrue(presenter.requestLog(prefill: draft))
+        presenter.showNewSession = false
+        presenter.editorDidDismiss(defaults: defaults)
+        XCTAssertFalse(presenter.showRetryNotice)
         presenter.resetForLibraryChange()
         XCTAssertNil(presenter.pendingDraft)
         XCTAssertFalse(presenter.isEditorBusy)

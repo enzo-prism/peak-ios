@@ -25,6 +25,25 @@ struct ContentView: View {
                 .tint(Theme.accent)
                 .tabBarMinimizeOnScroll()
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if quickLog.showRetryNotice {
+                HStack {
+                    Text("Another log was open. Try opening your surf again.")
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button {
+                        quickLog.showRetryNotice = false
+                    } label: {
+                        Label("Dismiss", systemImage: "xmark.circle.fill")
+                            .labelStyle(.iconOnly)
+                            .frame(width: 44, height: 44)
+                    }
+                }
+                .padding(.horizontal)
+                .background(.regularMaterial)
+            }
+        }
         // Clearing on dismiss means a prefill is used exactly once: the next
         // manual "Log Session" starts fresh whether the surfer saved or cancelled.
         .sheet(isPresented: $quickLog.showNewSession, onDismiss: {

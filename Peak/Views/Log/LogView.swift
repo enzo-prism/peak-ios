@@ -34,23 +34,6 @@ struct LogView: View {
                         // Recovery and plan observers stay mounted when empty.
                         // Only visible cards add space before the log action.
                         VStack(alignment: .leading, spacing: 0) {
-                            if quickLog.showRetryNotice {
-                                HStack {
-                                    Text("Another log was open. Try opening your surf again.")
-                                        .font(.subheadline)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                    Spacer()
-                                    Button {
-                                        quickLog.showRetryNotice = false
-                                    } label: {
-                                        Label("Dismiss", systemImage: "xmark.circle.fill")
-                                            .labelStyle(.iconOnly)
-                                            .frame(width: 44, height: 44)
-                                    }
-                                }
-                                .padding(.horizontal)
-                                .padding(.bottom, Theme.Spacing.m)
-                            }
                             DraftRecoveryCard()
                             if activeSession != nil { heroCard.padding(.bottom, Theme.Spacing.l) }
                             SurfPlanCard()

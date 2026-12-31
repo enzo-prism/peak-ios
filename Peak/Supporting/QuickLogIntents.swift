@@ -38,6 +38,7 @@ final class QuickLogCoordinator {
 
     func requestNewSession() {
         guard !isEditorBusy else { return }
+        retryAfterReview = false
         phase = .presented
     }
 
@@ -54,6 +55,7 @@ final class QuickLogCoordinator {
     @discardableResult
     func requestLog(prefill draft: SessionDraft) -> Bool {
         guard canPresentLookup() else { return false }
+        retryAfterReview = false
         pendingDraft = draft
         phase = .presented
         return true
