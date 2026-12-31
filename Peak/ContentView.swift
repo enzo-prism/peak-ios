@@ -31,11 +31,7 @@ struct ContentView: View {
             quickLog.editorDidDismiss()
         }) {
             SessionEditorView(mode: .new, prefill: prefillDraft)
-        }
-        .alert("Another log was open", isPresented: $quickLog.showRetryNotice) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Return to Log and try opening the surf again.")
+                .onAppear { quickLog.editorDidAppear() }
         }
         .task {
             if let url = TestingDefaults.launchDeepLinkURL {

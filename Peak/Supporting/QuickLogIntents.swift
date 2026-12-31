@@ -82,9 +82,17 @@ final class QuickLogCoordinator {
     /// button or an End Session shortcut — the next time Peak is frontmost.
     func drainPendingLogFromStore(defaults: UserDefaults = ActiveSessionStore.sharedDefaults) {
         activeSession = ActiveSessionStore.loadActive(from: defaults)
-        guard !isEditorBusy, let record = ActiveSessionStore.takePendingLog(from: defaults) else { return }
+        guard !isEditorBusy, let record = ActiveSessionStore.loadPendingLog(from: defaults) else { return }
         pendingLog = record
         phase = .presented
+    }
+
+    /// Requesting presentation does not guarantee the sheet appeared. Keep
+    /// the record available for recovery until the editor takes ownership.
+    func editorDidAppear(defaults: UserDefaults = ActiveSessionStore.sharedDefaults) {
+        guard phase == .presented, let pendingLog,
+              ActiveSessionStore.loadPendingLog(from: defaults) == pendingLog else { return }
+        ActiveSessionStore.clearPendingLog(in: defaults)
     }
 }
 
