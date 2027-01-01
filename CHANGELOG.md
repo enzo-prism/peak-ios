@@ -64,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A name-only spot save no longer overwrites coordinates already stored for that break.
 - Ask Peak has an explicit Close action in both phone and iPad navigation, and its More row responds across its full width.
 - Ask Peak’s filter sheet Cancel and swipe-down stay on Ask Peak. Confirming filters closes Ask Peak on iPad as well as iPhone.
+- Simulator UI runs disconnect the hardware keyboard so keyboard-avoidance coverage uses the onscreen keyboard. Log’s Health and backup cards sit with recents (above Best Window) on compact iPhone so they remain tappable, and share the same padded card treatment.
 
 ### Release boundaries
 
