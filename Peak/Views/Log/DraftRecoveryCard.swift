@@ -26,7 +26,7 @@ struct DraftRecoveryCard: View {
                     Text("Kept \(snapshot.savedAt.formatted(date: .abbreviated, time: .shortened))")
                         .font(.caption).foregroundStyle(Theme.textMuted)
                     Button(isResuming ? "Opening Draft…" : "Resume Draft") {
-                        guard !isResuming, !QuickLogCoordinator.shared.showNewSession else { return }
+                        guard !isResuming, !QuickLogCoordinator.shared.isEditorBusy else { return }
                         isResuming = true
                         resumeTask = Task {
                             var copies: [UUID: URL] = [:]
@@ -39,7 +39,7 @@ struct DraftRecoveryCard: View {
                                 copies = try await snapshot.prepareVideoCopies(in: directory)
                                 try Task.checkCancellation()
                                 let draft = try snapshot.restore(spots: spots, gear: gear, buddies: buddies, videoCopies: copies)
-                                QuickLogCoordinator.shared.requestLog(prefill: draft)
+                                guard QuickLogCoordinator.shared.requestLog(prefill: draft) else { return }
                                 copies = [:] // The editor now owns the temporary files.
                             } catch is CancellationError {
                             } catch { message = "This draft could not be opened. Its recovery copy was kept. Check device storage and try again." }
@@ -53,6 +53,7 @@ struct DraftRecoveryCard: View {
                 .padding(Theme.Spacing.l)
                 .glassCard(cornerRadius: Theme.Radius.section, tint: Theme.glassDimTint)
                 .padding(.horizontal)
+                .padding(.bottom, Theme.Spacing.l)
             }
         }
         .task { await load() }

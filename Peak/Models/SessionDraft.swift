@@ -53,6 +53,9 @@ struct SessionDraft {
     /// surfer's pick, so a spot change can swap in the setup last used there.
     /// Any manual gear change clears it.
     var gearIsSuggested = false
+    /// Only for the initial editor presentation. Recovery stores the resolved
+    /// gear, including an intentionally empty selection.
+    var setupSourceID: PersistentIdentifier?
     /// Transient explanation for a fresh suggestion, never stored as session data.
     var omittedBoardNames: [String] = []
 

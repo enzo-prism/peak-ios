@@ -38,6 +38,25 @@ enum PeakIntentStore {
         return fallback
     }
 
+    private static func read<T: PersistentModel>(_ descriptor: FetchDescriptor<T>) throws -> [T] {
+        guard let container else { throw SurfShortcutError.unavailable }
+        do { return try (registeredContext ?? container.mainContext).fetch(descriptor) }
+        catch { throw SurfShortcutError.unavailable }
+    }
+
+    static func resolve(_ entity: SpotEntity) throws -> Spot {
+        let key = entity.id
+        return try SurfShortcut.spot(id: key, in: read(FetchDescriptor<Spot>(predicate: #Predicate { $0.key == key })))
+    }
+
+    static func visits(at spot: Spot) throws -> [SurfSession] {
+        try read(SurfSession.sortedByDateDescending(matchingSpotKey: spot.key, prefetch: [\.spot, \.gear]))
+    }
+
+    static func readSessions() throws -> [SurfSession] {
+        try read(FetchDescriptor<SurfSession>(sortBy: [SortDescriptor(\.date, order: .reverse)]))
+    }
+
     static func sessions() -> [SurfSession] {
         fetch(FetchDescriptor<SurfSession>(sortBy: [SortDescriptor(\.date, order: .reverse)]))
     }
@@ -51,8 +70,7 @@ enum PeakIntentStore {
     }
 
     private static func fetch<T: PersistentModel>(_ descriptor: FetchDescriptor<T>) -> [T] {
-        guard let container else { return [] }
-        return (try? (registeredContext ?? container.mainContext).fetch(descriptor)) ?? []
+        (try? read(descriptor)) ?? []
     }
 }
 
@@ -179,6 +197,7 @@ extension SpotEntity: IndexedEntity {
         attributes.title = name
         attributes.namedLocation = locationName ?? name
         attributes.keywords = ["surf", "spot", name, locationName].compactMap { $0 }
+        attributes.contentURL = PeakDeepLink.spot(id)
         attributes.supportsNavigation = true
         return attributes
     }
@@ -246,6 +265,7 @@ extension GearEntity: IndexedEntity {
     var attributeSet: CSSearchableItemAttributeSet {
         let attributes = CSSearchableItemAttributeSet(contentType: UTType.item)
         attributes.title = name
+        attributes.contentURL = PeakDeepLink.gear(id)
         attributes.contentDescription = kindLabel
         attributes.keywords = ["surf", "gear", name, kindLabel]
         return attributes

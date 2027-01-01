@@ -35,6 +35,78 @@ final class HistoryFiltersTests: XCTestCase {
         XCTAssertEqual(restored.dateRange, .thisYear)
     }
 
+    func testSearchRequiresEveryWordInTheSameSurfAcrossFields() {
+        let beach = TestFixture.spot(name: "São Pedro")
+        let board = TestFixture.gear(name: "Twin Fish")
+        let kai = TestFixture.buddy(name: "Kai")
+        let surf = TestFixture.session(spot: beach, gear: [board], buddies: [kai], notes: "Clean lines")
+        surf.nextTimeNote = "Pack wax"
+        let other = TestFixture.session(spot: beach, notes: "Clean lines")
+        let filters = HistoryFilters()
+        XCTAssertEqual(filters.apply(to: [other, surf], searchText: "  WAX sao   ｆｉｓｈ Kai\nclean "), [surf])
+        XCTAssertTrue(filters.apply(to: [surf, other], searchText: "Kai crowded").isEmpty)
+    }
+
+    func testMatchingNoteIsVisibleEvenWithUnrelatedTakeawayAndLongPrefix() {
+        let surf = TestFixture.session(notes: String(repeating: "🌊 ", count: 200) + "Café at dawn")
+        surf.nextTimeNote = "Take a different board"
+        let search = SessionSearch("cafe")
+        XCTAssertTrue(search.matches(surf))
+        let evidence = search.evidence(for: surf)
+        XCTAssertEqual(evidence.map(\.label), ["Notes"])
+        XCTAssertTrue(evidence.first?.text.contains("Café at dawn") == true)
+        XCTAssertTrue(evidence.first?.text.hasPrefix("…") == true)
+        XCTAssertTrue(SessionSearch("").evidence(for: surf).isEmpty)
+    }
+
+    func testSizeFilterExcludesModeledOnlyHeights() {
+        let surf = TestFixture.session()
+        var filters = HistoryFilters()
+        filters.surf.size = .waistHigh
+        XCTAssertFalse(filters.matches(session: surf))
+        surf.waveHeight = .waistHigh
+        XCTAssertTrue(filters.matches(session: surf))
+        surf.conditionsSource = "Open-Meteo"
+        XCTAssertFalse(filters.matches(session: surf))
+        surf.observedSizeConfirmed = true
+        XCTAssertTrue(filters.matches(session: surf))
+        surf.waveHeight = .kneeHigh
+        XCTAssertFalse(filters.matches(session: surf))
+    }
+
+    func testSurfCriteriaIntersectAndNeverCountMissingAnswersAsNo() {
+        let surf = TestFixture.session(rating: 5, notes: "lefts")
+        surf.windCondition = .calm
+        surf.tideTrend = "rising"
+        var filters = HistoryFilters()
+        filters.surf = .init(wind: .calm, tide: .rising, rideAgain: false, hasTakeaway: true)
+        surf.nextTimeNote = "  "
+        surf.wouldRideBoardAgain = false
+        XCTAssertFalse(filters.matches(session: surf))
+        surf.nextTimeNote = "Inside"
+        surf.wouldRideBoardAgain = nil
+        XCTAssertFalse(filters.matches(session: surf))
+        surf.wouldRideBoardAgain = false
+        XCTAssertTrue(filters.matches(session: surf, searchText: "lefts"))
+        XCTAssertFalse(filters.matches(session: surf, searchText: "rights"))
+        surf.windCondition = nil
+        XCTAssertFalse(filters.matches(session: surf))
+        surf.windCondition = .calm
+        surf.tideTrend = "unknown"
+        XCTAssertFalse(filters.matches(session: surf))
+    }
+
+    func testSurfCriteriaSurviveContextReplacementAndClear() throws {
+        let container = try TestModelContainer.make()
+        var filters = HistoryFilters()
+        filters.surf = .init(size: .overhead, wind: .windy, tide: .low, rideAgain: true, hasTakeaway: true)
+        XCTAssertTrue(filters.isActive)
+        var restored = try HistoryFilterSnapshot(filters).restore(in: ModelContext(container))
+        XCTAssertEqual(restored, filters)
+        restored.clear()
+        XCTAssertEqual(restored, HistoryFilters())
+    }
+
     // MARK: - Inactive filters
 
     func testMatchesReturnsTrueWhenFiltersInactive() {

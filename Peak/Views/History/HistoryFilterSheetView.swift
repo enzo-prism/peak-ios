@@ -3,6 +3,7 @@ import SwiftData
 
 struct HistoryFilterSheetView: View {
     @Binding var filters: HistoryFilters
+    var resultCount: Int? = nil
     var onConfirm: (() -> Void)? = nil
     var showsCancel: Bool = false
     @Environment(\.dismiss) private var dismiss
@@ -17,6 +18,8 @@ struct HistoryFilterSheetView: View {
                 Theme.background.ignoresSafeArea()
 
                 List {
+                    surfFilters
+
                     Section {
                         FilterRow(title: "All spots", isSelected: filters.spots.isEmpty) {
                             filters.spots.removeAll()
@@ -72,10 +75,11 @@ struct HistoryFilterSheetView: View {
                         headerLabel("Date range")
                     }
                 }
-                .listStyle(.plain)
+                .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
             }
             .navigationTitle("Filters")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if showsCancel {
                     ToolbarItem(placement: .cancellationAction) {
@@ -90,6 +94,14 @@ struct HistoryFilterSheetView: View {
                         dismiss()
                     }
                 }
+                if let resultCount {
+                    ToolbarItem(placement: .bottomBar) {
+                        Text(resultCount == 1 ? "1 session" : "\(resultCount) sessions")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.kelp)
+                            .accessibilityIdentifier("history.filters.count")
+                    }
+                }
                 ToolbarItem(placement: .bottomBar) {
                     Button("Clear") {
                         filters.clear()
@@ -100,6 +112,37 @@ struct HistoryFilterSheetView: View {
             }
         }
         .tint(Theme.textPrimary)
+    }
+
+    private var surfFilters: some View {
+        Section {
+            Picker("Observed size", selection: $filters.surf.size) {
+                Text("Any size").tag(nil as WaveHeight?)
+                ForEach(WaveHeight.allCases) { Text($0.label).tag(Optional($0)) }
+            }
+            Picker("Wind", selection: $filters.surf.wind) {
+                Text("Any wind").tag(nil as WindCondition?)
+                ForEach(WindCondition.allCases) { Text($0.label).tag(Optional($0)) }
+            }
+            Picker("Tide", selection: $filters.surf.tide) {
+                Text("Any tide").tag(nil as TideTrend?)
+                ForEach(TideTrend.allCases, id: \.self) { Text($0.label).tag(Optional($0)) }
+            }
+            Picker("Ride again?", selection: $filters.surf.rideAgain) {
+                Text("Any answer").tag(nil as Bool?)
+                Text("Yes").tag(Optional(true))
+                Text("No").tag(Optional(false))
+            }
+            Toggle("Has a next-time note", isOn: $filters.surf.hasTakeaway)
+                .tint(Theme.kelp)
+                .accessibilityIdentifier("history.filters.takeaway")
+        } header: {
+            headerLabel("Conditions & feedback")
+        } footer: {
+            Text("Observed size uses the size you saw. Modeled heights alone won’t match.")
+                .foregroundStyle(Theme.textMuted)
+        }
+        .listRowBackground(Theme.paper)
     }
 
     private var minimumRatingRow: some View {
@@ -134,20 +177,19 @@ private struct FilterRow: View {
             HStack {
                 Text(title)
                     .font(.body)
-                    .foregroundStyle(isSelected ? Theme.textInverse : Theme.textPrimary)
+                    .foregroundStyle(Theme.textPrimary)
+                    .multilineTextAlignment(.leading)
                 Spacer()
                 if isSelected {
-                    Image(systemName: "checkmark")
-                        .foregroundStyle(Theme.textInverse)
+                    Image(systemName: "checkmark").fontWeight(.semibold)
+                        .foregroundStyle(Theme.kelp)
                 }
             }
-            .padding(.vertical, 10)
-            .padding(.horizontal, 12)
-            .glassCard(cornerRadius: Theme.Radius.input, tint: isSelected ? Theme.glassStrongTint : Theme.glassDimTint, isInteractive: true)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(PressFeedbackButtonStyle())
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+        .listRowBackground(Theme.paper)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

@@ -6,11 +6,30 @@ struct SessionRowView: View {
     let session: SurfSession
     /// Log previews attached media; History stays compact for scanning.
     var showsMediaPreviews: Bool = false
+    var search = SessionSearch("")
+    var criteria = HistoryFilters.SurfCriteria()
+
+    var inList = false
 
     var body: some View {
+        Group {
+            if inList {
+                details
+                    .padding(.vertical, 12)
+            } else {
+                details
+                    .padding(Theme.Spacing.l)
+                    .glassCard(cornerRadius: Theme.Radius.card, tint: Theme.glassDimTint)
+            }
+        }
+        .contentShape(Rectangle())
+        .accessibilityIdentifier("history.row")
+    }
+
+    private var details: some View {
         VStack(alignment: .leading, spacing: 8) {
             headerLayout {
-                Text(session.date.sessionTitle)
+                Text(search.isEmpty ? session.date.sessionTitle : session.date.formatted(date: .abbreviated, time: .shortened))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.kelp)
                 if session.rating > 0 {
@@ -19,7 +38,7 @@ struct SessionRowView: View {
                 }
             }
             Text(session.spot?.name ?? "Unknown spot")
-                .font(.system(.title3, design: .serif, weight: .semibold))
+                .font(inList ? .headline : .system(.title3, design: .serif, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -44,7 +63,20 @@ struct SessionRowView: View {
             if !session.boardNames.isEmpty {
                 Label(session.boardNames, systemImage: "surfboard").font(.subheadline)
             }
-            if let note = session.recallNote {
+            if let wind = criteria.wind {
+                Label(wind.label, systemImage: "wind").font(.subheadline)
+            }
+            if let tide = criteria.tide {
+                Label(tide.label, systemImage: "water.waves").font(.subheadline)
+            }
+            if let again = criteria.rideAgain {
+                Text(again ? "Would ride this board again" : "Would try a different board")
+                    .font(.subheadline.weight(.medium)).foregroundStyle(Theme.kelp)
+            }
+            let evidence = search.evidence(for: session)
+            if !evidence.isEmpty {
+                SearchEvidenceView(evidence: evidence)
+            } else if let note = session.recallNote {
                 Text(note).font(.subheadline).foregroundStyle(Theme.textSecondary)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
             }
@@ -53,11 +85,6 @@ struct SessionRowView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Theme.Spacing.l)
-        // The content surface stays opaque. Row navigation owns the press feedback.
-        .glassCard(cornerRadius: Theme.Radius.card, tint: Theme.glassDimTint, isInteractive: false)
-        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .accessibilityIdentifier("history.row")
     }
 
     private var headerLayout: AnyLayout {
@@ -152,4 +179,20 @@ private struct RatingStarsView: View {
     SessionRowView(session: SurfSession(date: Date(), spot: Spot(name: "Trestles"), rating: 4, notes: "Nice lefts."))
         .padding()
         .background(Theme.background)
+}
+
+struct SearchEvidenceView: View {
+    let evidence: [SessionSearch.Evidence]
+
+    var body: some View {
+        ForEach(evidence.indices, id: \.self) { index in
+            let field = evidence[index]
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                Text(field.label).font(.caption.weight(.semibold)).foregroundStyle(Theme.kelp)
+                Text(field.text).font(.subheadline).foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
 }

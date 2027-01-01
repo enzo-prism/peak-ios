@@ -4,7 +4,9 @@ Peak is a fast, private surf-session logbook. Track when you surfed, where you p
 
 ## Returning to a break
 
-Open **Log → By break** to see the last surf at each break, newest first. Search by name or the notes shown there. Tap a dated entry to open its source or the break name for all visits. **Log here** starts a fresh session. Adjust the setup before saving.
+Open **Log → By break** to see the last surf at each break, newest first. Tap a dated entry to open its source or the break name for all visits. Search across visits by combining a break, gear, buddy and notes. For example, “Trestles fish glassy” finds visits at Trestles with those words in the same entry. Use **History → Filters** to narrow by observed size, wind, tide or your own board feedback.
+
+**Log here** starts a fresh session with the usual suggestions for that break. For a particular setup, open the original surf and tap **Log with this setup**. Check the gear and time before saving. Past ratings, buddies, conditions, notes and photos stay with the original surf.
 
 Your answer to “Would you bring this board again?” affects automatic suggestions at that break. You can always pick the board yourself. To change an answer, open the original surf in History and tap **Next-time note**. See the [return-visit checks](docs/SURFER_VALIDATION.md#return-visit-checks).
 
@@ -78,9 +80,11 @@ Verified December 10, 2026:
 ## Widgets, Siri & Live Activity
 - **Widgets**: *Surf Plan* (small/medium; cached check time, expiry and Start action), *Surf Streak* (opens a new session) and *Last Session* (opens **that** session via `peak://session?id=`; empty state still uses `peak://new-session`). Last Session supports small/medium/extra-large plus accessory, a configurable spot from snapshot glances, and Start Session on medium and extra-large.
 - Widgets never open the SwiftData store. The app derives a small `PeakWidgetSnapshot` and publishes it to the shared App Group container.
-- **App Intents**: `SurfSessionEntity`, `SpotEntity`, and `GearEntity` are donated to an on-device Spotlight index (`PeakLogbook`). Log / Start / End / Last Session / Sessions This Month / Search ship with Siri phrases; iOS 18 `OpenIntent`s open the matching detail.
+- **App Intents**: `SurfSessionEntity`, `SpotEntity`, and `GearEntity` are donated to an on-device Spotlight index (`PeakLogbook`). On iOS 18, `OpenIntent`s open the corresponding details. System searches start in History with a fresh filter set.
+- **Siri & Shortcuts** offers ten App Shortcuts. Try “Log a surf at Trestles in Peak”, “Show my surfs at Trestles in Peak” or “What board did I ride at Trestles in Peak” with a saved spot. “Start my planned surf in Peak” uses an unexpired plan. Last Surf Session can feed Log with a Previous Setup in Shortcuts. The editor always requires review and Save.
+- **Control Center** offers Start Surf Session for the last spot and Start at a Break for a specific frequent spot on iOS 18 or later. Last Session widgets with a pin use that break. If it leaves the shared snapshot, choose another pin.
 - **Live Activity**: a session timer on the Lock Screen and in the Dynamic Island, drawn with `Text(timerInterval:)` so Peak sends no push updates and holds no push token.
-- The in-progress session lives in App-Group `UserDefaults`, **not** SwiftData.
+- The in-progress session lives in App-Group `UserDefaults`. On iOS 26.1 or later, a native tab accessory keeps the timer available outside Log. Ending during another new log waits for dismissal before presenting the timed review.
 
 ## Architecture overview
 - **UI**: SwiftUI tabs (`Log`, `History`, `Stats`, `Quiver`, `More`) with shared glass styling in `Peak/Supporting/Theme.swift`. iOS 18 adds a Search tab and a Library sidebar (Spots / Buddies) via `.sidebarAdaptable` on regular width.
@@ -93,7 +97,7 @@ Verified December 10, 2026:
 - **Wave stats**: `WaveAnalyzer` derives estimates from HealthKit workout routes; `WaveStatsCalculator` computes records.
 - **Insights**: `InsightsEngine` (pure Foundation, iOS 17) with `FoundationModelsInsights` behind an availability gate.
 - **Stats**: `StatsCalculator`, `UsageMetricsCalculator`, `GearInsightsCalculator`, `YearInReviewCalculator`, `MonthlyGoalCalculator`, `OnThisDayProvider`.
-- **Extension**: `PeakWidgets/` hosts the widgets, the Control Center control, and the Live Activity; it shares state with the app through App Group `group.com.designprism.peak`.
+- **Extension**: `PeakWidgets/` hosts the widgets, Control Center controls, and the Live Activity; it shares state with the app through App Group `group.com.designprism.peak`.
 - **Export/Import**: `PeakExportManager` handles JSON/CSV export and JSON restore; `BackupManager` handles media-inclusive `.peakbackup` archives.
 
 ## Design system
@@ -175,7 +179,7 @@ Optional overrides:
 
 ## Testing
 
-The return-visit test gates require 686 unit cases on Xcode 27 and 685 on Xcode 26.6. Each UI suite requires 88 cases, including device-specific and opt-in checks. The result gate rejects runtime warnings, failures and missing tests. For 3.7 evidence see [the previous acceptance record](docs/PEAK_3_7.md).
+The return-visit and Apple integration gates require 706 unit cases on Xcode 27 and 705 on Xcode 26.6. Each UI suite requires 93 cases, including device-specific and opt-in checks. The result gate rejects runtime warnings, failures and missing tests. For 3.7 evidence see [the previous acceptance record](docs/PEAK_3_7.md).
 
 > **Run exactly one `xcodebuild` at a time.** The simulator is a single shared
 > resource; concurrent runs produce false failures that look like real bugs. See

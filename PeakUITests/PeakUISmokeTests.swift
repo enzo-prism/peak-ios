@@ -17,7 +17,15 @@ final class PeakPolishAcceptanceTests: XCTestCase {
         XCTAssertLessThanOrEqual(count, 4)
         let spots = try await definitions.entities["SpotEntity"].entities(matching: "Trestles")
         XCTAssertEqual(spots.count, 1)
-        XCTAssertNotNil(spots.first?.identifier)
+        let spot = try XCTUnwrap(spots.first)
+        _ = try await definitions.intents["ShowBreakHistoryIntent"].makeIntent(spot: spot).run()
+        XCTAssertTrue(app.navigationBars["History"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Trestles"].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.staticTexts["Ocean Beach"].exists)
+        _ = try await definitions.intents["LogAtSpotIntent"].makeIntent(spot: spot).run()
+        let field = app.textFields["session.editor.spot"]
+        XCTAssertTrue(field.waitForExistence(timeout: 8))
+        XCTAssertEqual(field.value as? String, "Trestles")
     }
     #endif
 
@@ -31,6 +39,56 @@ final class PeakPolishAcceptanceTests: XCTestCase {
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", largeText ? "UICTContentSizeCategoryAccessibilityXXXL" : "UICTContentSizeCategoryL"]
         app.launch()
         return app
+    }
+
+    private func recordScreen(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    func testRepeatFromSessionOpensFreshDraftWithOriginalGear() {
+        let app = launch()
+        tapTab("History", in: app)
+        let trestles = app.staticTexts["Trestles"].firstMatch
+        XCTAssertTrue(trestles.waitForExistence(timeout: 8))
+        trestles.tap()
+        let repeatButton = app.buttons["session.detail.repeatSetup"]
+        XCTAssertTrue(repeatButton.waitForExistence(timeout: 8))
+        scrollToVisible(repeatButton, in: app.scrollViews.firstMatch, app: app)
+        recordScreen("Session setup")
+        repeatButton.tap()
+        let spot = app.textFields["session.editor.spot"]
+        XCTAssertTrue(spot.waitForExistence(timeout: 8))
+        XCTAssertEqual(spot.value as? String, "Trestles")
+        XCTAssertTrue(app.buttons["session.editor.gearSummary"].label.contains("Fish"))
+        XCTAssertTrue(app.staticTexts["session.editor.repeatedSetup"].waitForExistence(timeout: 5))
+        recordScreen("Repeat review")
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.navigationBars["Session"].waitForExistence(timeout: 8))
+    }
+
+    func testTakeawayFilterEmptyResultsCanBeCleared() {
+        let app = launch()
+        tapTab("History", in: app)
+        let filters = app.buttons["Filters"].firstMatch
+        XCTAssertTrue(filters.waitForExistence(timeout: 8))
+        filters.tap()
+        let takeaway = app.switches["history.filters.takeaway"].firstMatch
+        XCTAssertTrue(takeaway.waitForExistence(timeout: 8))
+        recordScreen("Surf filters")
+        // SwiftUI exposes the entire row as a switch, but a tap on the
+        // label or empty space doesn't change the native control.
+        takeaway.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+            .withOffset(CGVector(dx: -24, dy: 0)).tap()
+        XCTAssertEqual(takeaway.value as? String, "1")
+        XCTAssertTrue(app.staticTexts["0 sessions"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        let clear = app.buttons["history.empty.clearFilters"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 8))
+        clear.tap()
+        XCTAssertTrue(app.staticTexts["Trestles"].firstMatch.waitForExistence(timeout: 8))
     }
 
     func testBreakSearchFindsVisitByNoteAndExcludesOtherBreaks() {
@@ -47,11 +105,12 @@ final class PeakPolishAcceptanceTests: XCTestCase {
         }
         XCTAssertTrue(field.waitForExistence(timeout: 8))
         field.tap()
-        field.typeText("glassy")
+        field.typeText("Trestles fish glassy")
         let trestles = app.buttons["break.log.trestles"]
         XCTAssertTrue(trestles.waitForExistence(timeout: 8))
         XCTAssertTrue(otherBreak.waitForNonExistence(timeout: 5))
         XCTAssertTrue(trestles.isHittable)
+        recordScreen("Visit search")
     }
 
     func testLogFromBreakUsesItsSetupAndReturnsToTakeaway() throws {
@@ -61,10 +120,7 @@ final class PeakPolishAcceptanceTests: XCTestCase {
         browse.tap()
         let notebook = app.scrollViews["break.scroll"]
         XCTAssertTrue(notebook.waitForExistence(timeout: 8))
-        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        shot.name = "By break"
-        shot.lifetime = .keepAlways
-        add(shot)
+        recordScreen("By break")
         let log = app.buttons["break.log.trestles"]
         scrollToVisible(log, in: notebook, app: app)
         XCTAssertTrue(log.isHittable)

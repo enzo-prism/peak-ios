@@ -1,5 +1,7 @@
 import SwiftUI
 import SwiftData
+import AppIntents
+import Combine
 
 struct ContentView: View {
     @Bindable private var quickLog = QuickLogCoordinator.shared
@@ -19,17 +21,36 @@ struct ContentView: View {
         ZStack {
             Theme.background.ignoresSafeArea()
 
-            tabShell
+            tabsWithTimer
                 .tint(Theme.accent)
                 .tabBarMinimizeOnScroll()
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if quickLog.showRetryNotice {
+                HStack {
+                    Text("Another log was open. Try opening your surf again.")
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button {
+                        quickLog.showRetryNotice = false
+                    } label: {
+                        Label("Dismiss", systemImage: "xmark.circle.fill")
+                            .labelStyle(.iconOnly)
+                            .frame(width: 44, height: 44)
+                    }
+                }
+                .padding(.horizontal)
+                .background(.regularMaterial)
+            }
         }
         // Clearing on dismiss means a prefill is used exactly once: the next
         // manual "Log Session" starts fresh whether the surfer saved or cancelled.
         .sheet(isPresented: $quickLog.showNewSession, onDismiss: {
-            quickLog.pendingLog = nil
-            quickLog.pendingDraft = nil
+            quickLog.editorDidDismiss()
         }) {
             SessionEditorView(mode: .new, prefill: prefillDraft)
+                .onAppear { quickLog.editorDidAppear() }
         }
         .task {
             if let url = TestingDefaults.launchDeepLinkURL {
@@ -41,6 +62,14 @@ struct ContentView: View {
             if healthSyncEnabled {
                 HealthKitService.shared.startObservingUnloggedWorkouts()
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: SessionActivityController.didChange)
+            .receive(on: RunLoop.main)) { _ in
+            quickLog.drainPendingLogFromStore()
+        }
+        .task(id: spots.map { [$0.key, $0.name, $0.locationName ?? ""] }) {
+            guard !TestingDefaults.isRunningTests else { return }
+            PeakAppShortcuts.updateAppShortcutParameters()
         }
         .onChange(of: sessionsStamp) {
             WidgetSnapshotWriter.update(from: sessions)
@@ -69,8 +98,24 @@ struct ContentView: View {
                 }
             }
         }
+        .onContinueUserActivity(PeakViewingActivity.session.rawValue, perform: resumeViewing)
+        .onContinueUserActivity(PeakViewingActivity.spot.rawValue, perform: resumeViewing)
+        .onContinueUserActivity(PeakViewingActivity.gear.rawValue, perform: resumeViewing)
         .onOpenURL { url in
             handleDeepLink(url)
+        }
+    }
+
+    @ViewBuilder
+    private var tabsWithTimer: some View {
+        if #available(iOS 26.1, *) {
+            tabShell.tabViewBottomAccessory(isEnabled: quickLog.activeSession != nil && navigation.selectedTab != .log) {
+                if let active = quickLog.activeSession {
+                    SurfTimerAccessory(active: active)
+                }
+            }
+        } else {
+            tabShell
         }
     }
 
@@ -170,6 +215,12 @@ struct ContentView: View {
         horizontalSizeClass == .regular && !TestingDefaults.usesClassicNavigation
     }
 
+    private func resumeViewing(_ activity: NSUserActivity) {
+        if let destination = PeakViewingActivity.destination(for: activity) {
+            navigation.handle(destination)
+        }
+    }
+
     private func handleDeepLink(_ url: URL) {
         guard let destination = PeakDeepLink.parse(url) else { return }
         navigation.handle(destination)
@@ -241,5 +292,43 @@ private struct SidebarAdaptableTabStyle: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+@available(iOS 26.1, *)
+private struct SurfTimerAccessory: View {
+    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+    let active: ActiveSessionState
+
+    var body: some View {
+        Button {
+            SessionActivityController.end()
+        } label: {
+            HStack(spacing: 10) {
+                if placement != .inline {
+                    Image(systemName: "water.waves").foregroundStyle(Theme.kelp)
+                    Text(active.spotName ?? "Surf in progress")
+                        .lineLimit(1)
+                        .privacySensitive()
+                    Spacer(minLength: 0)
+                }
+                Text(timerInterval: min(active.startDate, .now)...Date.distantFuture, countsDown: false)
+                    .monospacedDigit()
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: 94)
+                    .layoutPriority(1)
+                Image(systemName: "stop.circle.fill")
+                    .font(.title2)
+                    .foregroundStyle(.red)
+            }
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("End timer and review")
+        .accessibilityValue(active.spotName ?? "Surf in progress")
+        .accessibilityIdentifier("surfTimer.end")
     }
 }

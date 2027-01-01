@@ -80,7 +80,8 @@ private struct GearDetailLoadedView: View {
         .navigationTitle("Gear")
         .navigationBarTitleDisplayMode(.inline)
         .libraryNavigationSubtitle(gear.kind.label)
-        .userActivity("com.designprism.peak.viewingGear") { activity in
+        .userActivity(PeakViewingActivity.gear.rawValue) { activity in
+            PeakViewingActivity.attach(SessionIntentQueries.identifier(for: gear), to: activity)
             activity.title = gear.name
             activity.isEligibleForSearch = true
             activity.isEligibleForPrediction = true

@@ -67,7 +67,7 @@ struct HistoryView: View {
             }
         }
         .sheet(isPresented: $showFilters) {
-            HistoryFilterSheetView(filters: $filters)
+            HistoryFilterSheetView(filters: $filters, resultCount: matchCount)
         }
         .sheet(item: $editingSession) { session in
             SessionEditorView(mode: .edit(session))
@@ -165,6 +165,7 @@ struct HistoryView: View {
         NavigationStack {
             historyRoot
                 .navigationTitle(navigationTitleText)
+                .navigationBarTitleDisplayMode(.inline)
                 .toolbar { historyToolbar }
                 .searchable(
                     text: $searchText,
@@ -222,9 +223,11 @@ struct HistoryView: View {
                     if hasActiveCriteria {
                         activeFiltersRow
                     }
-                    Spacer()
-                    noMatchesState
-                    Spacer()
+                    ScrollView {
+                        noMatchesState
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .defaultScrollAnchor(.center)
                 }
             case .results:
                 VStack(spacing: 0) {
@@ -298,11 +301,9 @@ struct HistoryView: View {
                     ForEach(group.value) { session in
                         sessionRow(session)
                             .accessibilityIdentifier(sessionRowIdentifier(for: session))
-                            .buttonStyle(PressFeedbackButtonStyle())
+                            .buttonStyle(.plain)
                             .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                            .padding(.vertical, 6)
+                            .listRowBackground(Theme.paper)
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 Button(role: .destructive) {
                                     sessionPendingDelete = session
@@ -330,22 +331,47 @@ struct HistoryView: View {
                             }
                     }
                 } header: {
-                    Text(group.key.monthTitle)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Theme.textMuted)
+                    monthHeader(group.key.monthTitle, count: group.value.count)
                 }
             }
         }
-        .listStyle(.plain)
+        .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .listRowSeparator(.hidden)
         .accessibilityIdentifier("history.list")
+    }
+
+    private func monthHeader(_ title: String, count: Int) -> some View {
+        let month = Text(title).font(.headline).foregroundStyle(Theme.textPrimary)
+        let total = Text("^[\(count) session](inflect: true)")
+        return Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) {
+                    month
+                    total.font(.subheadline)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            } else {
+                HStack {
+                    month
+                    Spacer()
+                    Text(count, format: .number)
+                        .monospacedDigit()
+                        .fixedSize()
+                        .accessibilityLabel(total)
+                }
+            }
+        }
+        .textCase(nil)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 
     private func sessionRow(_ session: SurfSession) -> some View {
         Button {
             openedSession = PeakEntityRef(id: SessionIntentQueries.identifier(for: session))
-        } label: { SessionRowView(session: session) }
+        } label: {
+            SessionRowView(session: session, search: SessionSearch(debouncedSearchText), criteria: filters.surf, inList: true)
+        }
     }
 
     @ViewBuilder
@@ -385,6 +411,8 @@ struct HistoryView: View {
     private func applyPendingSearch() {
         guard let query = navigation.pendingSearchQuery else { return }
         _ = navigation.consumePendingSearch()
+        showFilters = false
+        filters = HistoryFilters()
         searchText = query
         debouncedSearchText = query
     }
@@ -392,12 +420,16 @@ struct HistoryView: View {
     // MARK: - Active filter chips
 
     private var hasActiveCriteria: Bool {
-        filters.isActive || !searchText.isEmpty
+        filters.isActive || debouncedSearchText.trimmedNonEmpty != nil
     }
 
     private var activeFiltersRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Theme.Spacing.s) {
+                Text(matchCount == 1 ? "1 session" : "\(matchCount) sessions")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.kelp)
+                    .accessibilityIdentifier("history.matchCount")
                 Button {
                     clearAllCriteria()
                 } label: {
@@ -412,8 +444,8 @@ struct HistoryView: View {
                 .accessibilityLabel("Clear all filters and search")
                 .accessibilityIdentifier("history.filters.clearAll")
 
-                if !searchText.isEmpty {
-                    removableChip(label: "\u{201C}\(searchText)\u{201D}", systemImage: "magnifyingglass") {
+                if debouncedSearchText.trimmedNonEmpty != nil {
+                    removableChip(label: "\u{201C}\(debouncedSearchText)\u{201D}", systemImage: "magnifyingglass") {
                         searchText = ""
                     }
                 }
@@ -431,6 +463,25 @@ struct HistoryView: View {
                     removableChip(label: buddy.name, systemImage: "person.2") {
                         filters.buddies.remove(buddy)
                     }
+                }
+                if let size = filters.surf.size {
+                    removableChip(label: "Observed · \(size.label)", systemImage: "water.waves") {
+                        filters.surf.size = nil
+                    }
+                }
+                if let wind = filters.surf.wind {
+                    removableChip(label: wind.label, systemImage: "wind") { filters.surf.wind = nil }
+                }
+                if let tide = filters.surf.tide {
+                    removableChip(label: tide.label, systemImage: "water.waves") { filters.surf.tide = nil }
+                }
+                if let again = filters.surf.rideAgain {
+                    removableChip(label: again ? "Would ride again" : "Would switch boards", systemImage: "surfboard") {
+                        filters.surf.rideAgain = nil
+                    }
+                }
+                if filters.surf.hasTakeaway {
+                    removableChip(label: "Next-time note", systemImage: "note.text") { filters.surf.hasTakeaway = false }
                 }
                 if filters.minimumRating > 0 {
                     removableChip(label: "\(filters.minimumRating)+ stars", systemImage: "star.fill") {
@@ -475,7 +526,7 @@ struct HistoryView: View {
     private var searchPromptState: some View {
         EmptyStateView(
             title: "Search your sessions",
-            message: "Find a session by spot, board, buddy, or a note. Filters still work from the button above.",
+            message: "Combine a break, gear, buddy or words from a note. Use Filters for size, wind, tide and board feedback.",
             systemImage: "magnifyingglass"
         )
         .accessibilityIdentifier("history.search.prompt")
@@ -549,6 +600,7 @@ struct HistoryView: View {
     private func applyRequestedFilters() {
         guard !isDedicatedSearchTab, navigation.historyFilterRequest != nil else { return }
         do {
+            showFilters = false
             filters = try navigation.historyFilters.restore(in: modelContext)
             searchText = ""
             debouncedSearchText = ""

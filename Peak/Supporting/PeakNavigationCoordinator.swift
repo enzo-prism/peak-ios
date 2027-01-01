@@ -85,6 +85,8 @@ final class PeakNavigationCoordinator {
     private init() {}
 
     func showHistory(filters: HistoryFilters) {
+        pendingSessionID = nil
+        pendingSearchQuery = nil
         historyFilters = HistoryFilterSnapshot(filters)
         historySearchText = ""
         historySelection = nil
@@ -120,6 +122,8 @@ final class PeakNavigationCoordinator {
         case .newSession:
             QuickLogCoordinator.shared.requestNewSession()
         case .session(let id):
+            dismissAskPeak()
+            pendingSearchQuery = nil
             selectedTab = .history
             pendingSessionID = id
         case .spot(let id):
@@ -135,6 +139,12 @@ final class PeakNavigationCoordinator {
             // user-initiated chrome and does not always mount for `TabView`
             // selection, so intents land here.
             selectedTab = .history
+            dismissAskPeak()
+            pendingSessionID = nil
+            historySelection = nil
+            historyFilterRequest = nil
+            historyFilters = HistoryFilterSnapshot()
+            historySearchText = query
             pendingSearchQuery = query
         }
     }
@@ -163,4 +173,29 @@ final class PeakNavigationCoordinator {
         return value
     }
 
+}
+
+
+/// Local prediction and Spotlight continuation carry only the identifier.
+/// Constrain each activity to its own destination, even for a malformed payload.
+enum PeakViewingActivity: String, CaseIterable {
+    case session = "com.designprism.peak.viewingSession"
+    case spot = "com.designprism.peak.viewingSpot"
+    case gear = "com.designprism.peak.viewingGear"
+
+    static func attach(_ id: String, to activity: NSUserActivity) {
+        activity.addUserInfoEntries(from: ["peakEntityID": id])
+        activity.requiredUserInfoKeys = ["peakEntityID"]
+    }
+
+    static func destination(for activity: NSUserActivity) -> PeakDeepLink.Destination? {
+        guard let kind = Self(rawValue: activity.activityType),
+              let id = activity.userInfo?["peakEntityID"] as? String,
+              !id.isEmpty else { return nil }
+        switch kind {
+        case .session: return .session(id: id)
+        case .spot: return .spot(id: id)
+        case .gear: return .gear(id: id)
+        }
+    }
 }

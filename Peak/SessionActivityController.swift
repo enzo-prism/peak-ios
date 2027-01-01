@@ -11,12 +11,21 @@ import Foundation
 /// (the Control Center button starts sessions in-process), hence `nonisolated`
 /// throughout — the two targets don't share a default actor isolation setting.
 nonisolated enum SessionActivityController {
+    /// Same-process intent invocations may leave scenePhase unchanged. Other
+    /// processes reconcile through the App Group when the app becomes active.
+    static let didChange = Notification.Name("peak.sessionActivityDidChange")
+
     /// Starts a session at `state` and, when the platform allows it, raises the
-    /// matching Live Activity. Replaces any session already in progress.
-    static func start(_ state: ActiveSessionState, defaults: UserDefaults = ActiveSessionStore.sharedDefaults) {
+    /// matching Live Activity. Keep a running timer or a pending review intact.
+    @discardableResult
+    static func start(_ state: ActiveSessionState, defaults: UserDefaults = ActiveSessionStore.sharedDefaults) -> Bool {
+        guard ActiveSessionStore.loadActive(from: defaults) == nil,
+              ActiveSessionStore.loadPendingLog(from: defaults) == nil else { return false }
         ActiveSessionStore.saveActive(state, to: defaults)
         requestActivity(for: state)
         PeakWidgetRefresh.reloadTimelines()
+        NotificationCenter.default.post(name: didChange, object: nil)
+        return true
     }
 
     /// Ends the in-progress session, parks it as a pending log for the editor,
@@ -30,6 +39,7 @@ nonisolated enum SessionActivityController {
         let record = ActiveSessionStore.endActive(at: endDate, in: defaults)
         dismissActivities()
         PeakWidgetRefresh.reloadTimelines()
+        NotificationCenter.default.post(name: didChange, object: nil)
         return record
     }
 
@@ -38,6 +48,7 @@ nonisolated enum SessionActivityController {
         ActiveSessionStore.clearActive(in: defaults)
         dismissActivities()
         PeakWidgetRefresh.reloadTimelines()
+        NotificationCenter.default.post(name: didChange, object: nil)
     }
 
     // MARK: - ActivityKit

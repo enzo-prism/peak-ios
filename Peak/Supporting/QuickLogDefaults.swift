@@ -60,6 +60,15 @@ enum QuickLogDefaults {
         suggestion(for: spot, sessions: sessions).gear
     }
 
+    /// Explicitly repeat one visit. Resolve gear against the editor’s fresh
+    /// history so a later No still wins over an older, highly rated session.
+    static func repeatDraft(from source: SurfSession) -> SessionDraft? {
+        guard let spot = source.spot else { return nil }
+        var draft = BreakHistory.draft(at: spot)
+        draft.setupSourceID = source.persistentModelID
+        return draft
+    }
+
     /// Fills whatever a new draft is missing from history. A spot the draft
     /// already carries (timer, nearest spot to a Watch route) wins, and so does
     /// a typed spot name with no library match. Returns true if anything changed.
@@ -67,6 +76,15 @@ enum QuickLogDefaults {
     static func apply(to draft: inout SessionDraft, sessions: [SurfSession]) -> Bool {
         // Even an empty selection can be deliberate in a saved draft or plan.
         guard !draft.isRecoveredDraft, draft.surfPlan == nil else { return false }
+        if let id = draft.setupSourceID {
+            guard let source = sessions.first(where: { $0.persistentModelID == id }),
+                  source.spot?.persistentModelID == draft.selectedSpot?.persistentModelID else { return false }
+            let setup = setup(from: source, sessions: sessions)
+            draft.selectedGear = setup.gear
+            draft.omittedBoardNames = setup.omittedBoards
+            draft.gearIsSuggested = true
+            return !setup.gear.isEmpty
+        }
         var changed = false
         if draft.selectedSpot == nil,
            draft.spotName.trimmedNonEmpty == nil,
@@ -88,6 +106,7 @@ enum QuickLogDefaults {
     @discardableResult
     static func spotDidChange(in draft: inout SessionDraft, sessions: [SurfSession]) -> Bool {
         guard draft.gearIsSuggested else { return false }
+        draft.setupSourceID = nil
         let setup = suggestion(for: draft.selectedSpot, sessions: sessions)
         draft.omittedBoardNames = setup.omittedBoards
         let gear = setup.gear

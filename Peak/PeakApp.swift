@@ -232,7 +232,7 @@ private struct RootView: View {
         refreshed.autosaveEnabled = true
         libraryContext = refreshed
         PeakIntentStore.register(container, context: refreshed)
-        QuickLogCoordinator.shared.showNewSession = false
+        QuickLogCoordinator.shared.resetForLibraryChange()
         libraryGeneration = UUID()
         return true
     }

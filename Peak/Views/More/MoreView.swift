@@ -12,97 +12,55 @@ struct MoreView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                Theme.background.ignoresSafeArea()
-
-                ScrollView {
-                    GlassContainer(spacing: 12) {
-                        VStack(spacing: 12) {
-                            NavigationLink { SurfMemoriesView() } label: {
-                                Label("Surf Memories", systemImage: "photo.on.rectangle")
-                                    .padding(12)
-                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                                    .glassCard(cornerRadius: Theme.Radius.card, tint: Theme.glassDimTint)
-                            }
-                            .buttonStyle(PressFeedbackButtonStyle())
-                            .accessibilityIdentifier("more.memories")
-                            Button {
-                                isAskPeakPresented = true
-                            } label: {
-                                HStack {
-                                    Label("Ask Peak", systemImage: "magnifyingglass")
-                                    Spacer()
-                                    Image(systemName: "chevron.right")
-                                        .font(.footnote.weight(.semibold))
-                                        .foregroundStyle(Theme.textMuted)
-                                }
-                                .padding(12)
-                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                                .glassCard(cornerRadius: Theme.Radius.card, tint: Theme.glassDimTint)
-                                .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
-                            }
-                            .buttonStyle(PressFeedbackButtonStyle())
-                            .accessibilityIdentifier("more.askPeak")
-                            NavigationLink {
-                                SettingsView()
-                            } label: {
-                                Label("Settings", systemImage: "gearshape")
-                                    .padding(12)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .glassCard(cornerRadius: Theme.Radius.card, tint: Theme.glassDimTint, isInteractive: true)
-                                    .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            }
-                            .buttonStyle(PressFeedbackButtonStyle())
-                            .accessibilityLabel("Settings")
-                            .accessibilityHint("Opens app settings")
-                            .accessibilityIdentifier("more.settings")
-
-                            NavigationLink {
-                                YearInReviewView()
-                            } label: {
-                                Label("Year in Review", systemImage: "sparkles")
-                                    .padding(12)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .glassCard(cornerRadius: Theme.Radius.card, tint: Theme.glassDimTint, isInteractive: true)
-                                    .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            }
-                            .buttonStyle(PressFeedbackButtonStyle())
-                            .accessibilityLabel("Year in Review")
-                            .accessibilityHint("Opens your yearly surf summary")
-                            .accessibilityIdentifier("more.yearInReview")
-
-                            NavigationLink {
-                                SpotLibraryView()
-                            } label: {
-                                Label("Spots", systemImage: "mappin.and.ellipse")
-                                    .padding(12)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .glassCard(cornerRadius: Theme.Radius.card, tint: Theme.glassDimTint, isInteractive: true)
-                                    .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            }
-                            .buttonStyle(PressFeedbackButtonStyle())
-                            .accessibilityLabel("Spots")
-                            .accessibilityHint("Opens your surf spot library")
-                            .accessibilityIdentifier("more.spots")
-
-                            NavigationLink {
-                                BuddyLibraryView()
-                            } label: {
-                                Label("Buddies", systemImage: "person.2")
-                                    .padding(12)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .glassCard(cornerRadius: Theme.Radius.card, tint: Theme.glassDimTint, isInteractive: true)
-                                    .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            }
-                            .buttonStyle(PressFeedbackButtonStyle())
-                            .accessibilityLabel("Buddies")
-                            .accessibilityHint("Opens your surf buddy library")
-                            .accessibilityIdentifier("more.buddies")
+            List {
+                Section("Journal") {
+                    Button {
+                        isAskPeakPresented = true
+                    } label: {
+                        HStack {
+                            Label("Ask Peak", systemImage: "magnifyingglass")
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.tertiary)
                         }
+                        .contentShape(Rectangle())
                     }
-                    .padding()
+                    .foregroundStyle(.primary)
+                    .accessibilityIdentifier("more.askPeak")
+                    NavigationLink { SurfMemoriesView() } label: {
+                        Label("Surf Memories", systemImage: "photo.on.rectangle")
+                    }
+                    .accessibilityIdentifier("more.memories")
+                    NavigationLink { YearInReviewView() } label: {
+                        Label("Year in Review", systemImage: "calendar")
+                    }
+                    .accessibilityIdentifier("more.yearInReview")
+                }
+                Section("Library") {
+                    NavigationLink { SpotLibraryView() } label: {
+                        Label("Spots", systemImage: "mappin.and.ellipse")
+                    }
+                    .accessibilityIdentifier("more.spots")
+                    NavigationLink { BuddyLibraryView() } label: {
+                        Label("Buddies", systemImage: "person.2")
+                    }
+                    .accessibilityIdentifier("more.buddies")
+                }
+                Section {
+                    NavigationLink { SiriShortcutsView() } label: {
+                        Label("Siri & Shortcuts", systemImage: "waveform")
+                    }
+                    .accessibilityIdentifier("more.shortcuts")
+                    NavigationLink { SettingsView() } label: {
+                        Label("Settings", systemImage: "gearshape")
+                    }
+                    .accessibilityIdentifier("more.settings")
                 }
             }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(Theme.background)
             .navigationTitle("More")
             .navigationDestination(item: $navigation.moreSpotSelection) { ref in
                 if let spot = spots.first(where: { SessionIntentQueries.identifier(for: $0) == ref.id }) {
@@ -113,7 +71,7 @@ struct MoreView: View {
                 AskPeakView(onClose: { isAskPeakPresented = false })
             }
         }
-        .tint(Theme.textPrimary)
+        .tint(Theme.accent)
         .onAppear {
             consumePendingSpotIfNeeded()
         }

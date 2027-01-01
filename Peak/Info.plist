@@ -6,6 +6,12 @@
 	<string>Peak records your session notes only when you tap Record. Audio is transcribed on this device and then deleted.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Peak transcribes session notes on this device when you choose Speak Your Surf.</string>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>com.designprism.peak.viewingSession</string>
+		<string>com.designprism.peak.viewingSpot</string>
+		<string>com.designprism.peak.viewingGear</string>
+	</array>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>CFBundleURLTypes</key>

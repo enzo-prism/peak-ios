@@ -46,6 +46,12 @@ struct SessionDetailView: View {
                         }
                         .sheet(isPresented: $showReflection) { SurfReflectionView(session: session) }
 
+                        if session.spot != nil, session.gear.contains(where: { !$0.isArchived }) {
+                            RepeatSetupButton(session: session)
+                                .glassButtonStyle()
+                                .accessibilityIdentifier("session.detail.repeatSetup")
+                        }
+
                         if let plan = session.recordedPlan {
                             DisclosureGroup("Original surf plan") {
                                 VStack(alignment: .leading, spacing: 6) {
@@ -118,7 +124,8 @@ struct SessionDetailView: View {
             }
         }
         .navigationTitle("Session")
-        .userActivity("com.designprism.peak.viewingSession") { activity in
+        .userActivity(PeakViewingActivity.session.rawValue) { activity in
+            PeakViewingActivity.attach(SessionIntentQueries.identifier(for: session), to: activity)
             activity.title = session.spot?.name ?? "Surf session"
             activity.isEligibleForSearch = true
             activity.isEligibleForPrediction = true
@@ -353,18 +360,16 @@ struct SessionDetailView: View {
         }
     }
 
-    /// Wave height resolved for the glanceable hero block: (primary, optional secondary).
-    /// Category + measured -> "Shoulder high" / "3.9 ft"; category only -> just the label;
-    /// measured only -> the measurement as primary; neither -> nil (block hidden).
+    /// Use the same precedence as History and its observed-size filter.
+    /// Preserve uncertain legacy categories in the expanded report.
     private var heroWaveHeight: (primary: String, secondary: String?)? {
-        let category = session.observedWaveHeight?.label ?? session.waveHeight.map { "\($0.label) · source unknown" }
-        let precise = session.waveHeightMeters.map { "\(session.numericHeightLabel): \(SurfConditionsFormatter.meters($0))" }
-        switch (category, precise) {
-        case let (cat?, m?): return (cat, m)
-        case let (cat?, nil): return (cat, nil)
-        case let (nil, m?): return (m, nil)
-        default: return nil
+        let precise = session.waveHeightMeters.map { "\(session.numericHeightLabel) · \(SurfConditionsFormatter.meters($0))" }
+        if let observed = session.observedWaveHeight {
+            return ("Observed · \(observed.label)", precise)
         }
+        if let precise { return (precise, nil) }
+        if let legacy = session.waveHeight { return ("\(legacy.label) · source unknown", nil) }
+        return nil
     }
 
     @ViewBuilder
@@ -379,8 +384,7 @@ struct SessionDetailView: View {
                     Text(wave.primary)
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(Theme.textPrimary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .fixedSize(horizontal: false, vertical: true)
                     if let secondary = wave.secondary {
                         Text(secondary)
                             .font(.subheadline)
@@ -558,6 +562,9 @@ struct SessionDetailView: View {
 
         if let waveHeightMeters = session.waveHeightMeters {
             rows.append((title: session.numericHeightLabel, value: SurfConditionsFormatter.meters(waveHeightMeters)))
+            if session.observedWaveHeight == nil, let legacy = session.waveHeight {
+                rows.append((title: "Size · source unknown", value: legacy.label))
+            }
         }
 
         if let swellWaveHeightMeters = session.swellWaveHeightMeters {
