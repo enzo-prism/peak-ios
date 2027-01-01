@@ -331,22 +331,39 @@ struct HistoryView: View {
                             }
                     }
                 } header: {
-                    HStack {
-                        Text(group.key.monthTitle)
-                            .font(.headline)
-                            .foregroundStyle(Theme.textPrimary)
-                        Spacer()
-                        Text(group.value.count, format: .number)
-                            .monospacedDigit()
-                            .accessibilityLabel("^[\(group.value.count) session](inflect: true)")
-                    }
-                    .textCase(nil)
+                    monthHeader(group.key.monthTitle, count: group.value.count)
                 }
             }
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .accessibilityIdentifier("history.list")
+    }
+
+    private func monthHeader(_ title: String, count: Int) -> some View {
+        let month = Text(title).font(.headline).foregroundStyle(Theme.textPrimary)
+        let total = Text("^[\(count) session](inflect: true)")
+        return Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) {
+                    month
+                    total.font(.subheadline)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            } else {
+                HStack {
+                    month
+                    Spacer()
+                    Text(count, format: .number)
+                        .monospacedDigit()
+                        .fixedSize()
+                        .accessibilityLabel(total)
+                }
+            }
+        }
+        .textCase(nil)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 
     private func sessionRow(_ session: SurfSession) -> some View {

@@ -78,7 +78,11 @@ final class PeakPolishAcceptanceTests: XCTestCase {
         let takeaway = app.switches["history.filters.takeaway"].firstMatch
         XCTAssertTrue(takeaway.waitForExistence(timeout: 8))
         recordScreen("Surf filters")
-        takeaway.tap()
+        // SwiftUI exposes the entire row as a switch, but a tap on the
+        // label or empty space doesn't change the native control.
+        takeaway.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+            .withOffset(CGVector(dx: -24, dy: 0)).tap()
+        XCTAssertEqual(takeaway.value as? String, "1")
         XCTAssertTrue(app.staticTexts["0 sessions"].firstMatch.waitForExistence(timeout: 5))
         app.buttons["Done"].tap()
         let clear = app.buttons["history.empty.clearFilters"]
